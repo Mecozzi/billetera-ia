@@ -1,0 +1,47 @@
+{
+  "name": "billetera-ia",
+  "version": "1.0.0",
+  "description": "Agente de IA de finanzas personales para Argentina: importa resúmenes, categoriza gastos, detecta suscripciones y aumentos, sigue cuotas y responde en lenguaje natural ajustando por inflación y dólar.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "tsx watch src/interfaces/servidor.ts",
+    "start": "node dist/interfaces/servidor.js",
+    "build": "tsc -p tsconfig.build.json",
+    "seed": "tsx scripts/seed.ts",
+    "telegram": "tsx src/interfaces/telegram.ts",
+    "mcp": "tsx src/interfaces/mcp.ts",
+    "chat": "tsx scripts/chat-cli.ts",
+    "evals": "tsx evals/run.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "definir-clave": "tsx src/cli/definir-clave.ts",
+    "generar-clave": "tsx src/cli/generar-clave.ts"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@hono/node-server": "^2.1.11",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "better-sqlite3-multiple-ciphers": "^13.2.0",
+    "grammy": "^1.48.0",
+    "hono": "^5.0.2",
+    "node-cron": "^4.6.0",
+    "papaparse": "^5.7.1",
+    "pdf-parse": "^1.1.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/node-cron": "^3.0.11",
+    "@types/papaparse": "^5.5.3",
+    "@types/pdf-parse": "^1.1.5",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

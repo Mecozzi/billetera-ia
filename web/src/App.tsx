@@ -1,0 +1,204 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api, NoAutenticado, type Anomalia, type Cuotas, type Estado, type Meta, type Presupuesto, type Proyeccion, type PuntoEvolucion, type Resumen, type Suscripcion } from './api';
+import { BarrasCategorias, ColumnasCuotas, LineaEvolucion } from './Graficos';
+import { Chat } from './Chat';
+import { fechaCorta, nombreMes, pct, pesos, usd } from './formato';
+
+interface Datos {
+  estado: Estado; resumen: Resumen; subs: Suscripcion[]; cuotas: Cuotas; anomalias: Anomalia[];
+  proyeccion: Proyeccion; presupuestos: Presupuesto[]; metas: Meta[]; evolucion: PuntoEvolucion[];
+}
+
+const ICONO: Record<Anomalia['tipo'], string> = { gasto_inusual: '💥', posible_duplicado: '⚠️', categoria_disparada: '📈' };
+const ESTADO: Record<Presupuesto['estado'], string> = { excedido: 'Excedido', vas_rapido: 'Vas rápido', en_linea: 'En línea' };
+
+export function App() {
+  const [d, setD] = useState<Datos | null>(null);
+  const [error, setError] = useState('');
+  const [aviso, setAviso] = useState('');
+  const [login, setLogin] = useState(false);
+
+  const cargar = useCallback(async () => {
+    try {
+      const estado = await api.estado();
+      const mes = (estado.hasta ?? estado.hoy).slice(0, 7);
+      const [resumen, subs, cuotas, anomalias, proyeccion, presupuestos, metas, evolucion] = await Promise.all([
+        api.resumen(mes), api.suscripciones(), api.cuotas(), api.anomalias(mes), api.proyeccion(), api.presupuestos(), api.metas(), api.evolucion(),
+      ]);
+      setD({ estado, resumen, subs, cuotas, anomalias, proyeccion, presupuestos, metas, evolucion });
+    } catch (e) {
+      if (e instanceof NoAutenticado) setLogin(true);
+      else setError((e as Error).message);
+    }
+  }, []);
+
+  async function salir() {
+    await api.logout();
+    setD(null);
+    setLogin(true);
+  }
+
+  async function borrarTodo() {
+    if (prompt('Esto borra TODOS tus movimientos, presupuestos y metas. Escribí BORRAR TODO para confirmar.') !== 'BORRAR TODO') return;
+    await api.borrarTodo();
+    await cargar();
+  }
+  useEffect(() => void cargar(), [cargar]);
+
+  async function importar(archivo?: File) {
+    if (!archivo) return;
+    try {
+      const r = await api.importar(archivo);
+      setAviso(`${r.insertados} movimientos nuevos, ${r.duplicados} ya estaban${r.errores.length ? `, ${r.errores.length} líneas sin leer` : ''}.`);
+      await cargar();
+    } catch (e) {
+      setAviso(`No se pudo importar: ${(e as Error).message}`);
+    }
+  }
+
+  if (login) return <Login onOk={() => (setLogin(false), cargar())} />;
+  if (error) return <main className="vacio">No pude conectar con la API: {error}</main>;
+  if (!d) return <main className="vacio">Cargando…</main>;
+  if (!d.estado.cantidad)
+    return (
+      <main className="vacio">
+        <h1>Billetera IA</h1>
+        <p>Todavía no hay movimientos. Subí el CSV de tu banco o el PDF del resumen de la tarjeta, o corré <code>npm run seed</code>.</p>
+        <label className="boton">Importar archivo<input type="file" accept=".csv,.pdf,.txt" hidden onChange={(e) => importar(e.target.files?.[0])} /></label>
+      </main>
+    );
+
+  const { resumen: r, proyeccion: p } = d;
+  const aumentaronMas = d.subs.filter((s) => s.inflacionMismoPeriodoPct !== null && s.aumentoDesdeInicioPct > s.inflacionMismoPeriodoPct + 2);
+
+  return (
+    <div className="layout">
+      <main>
+        <header className="cabecera">
+          <div>
+            <h1>💸 Billetera IA</h1>
+            <p className="sub">{nombreMes(r.mes)} · {d.estado.cantidad} movimientos · hoy {fechaCorta(d.estado.hoy)}</p>
+          </div>
+          <div className="acciones">
+            <label className="boton">Importar CSV / PDF<input type="file" accept=".csv,.pdf,.txt" hidden onChange={(e) => importar(e.target.files?.[0])} /></label>
+            <details className="menu">
+              <summary aria-label="Privacidad y cuenta">🔒</summary>
+              <div>
+                <a href="/api/exportar">Exportar mis datos</a>
+                <button onClick={borrarTodo}>Borrar todos mis datos</button>
+                <button onClick={salir}>Cerrar sesión</button>
+              </div>
+            </details>
+          </div>
+        </header>
+        {aviso && <p className="aviso" onClick={() => setAviso('')}>{aviso}</p>}
+
+        <section className="kpis">
+          <div className="kpi"><span>Gastado en el mes</span><strong>{pesos(p.gastadoHastaHoy)}</strong><small>día {p.diaDelMes} de {p.diasDelMes}</small></div>
+          <div className="kpi"><span>Proyección de cierre</span><strong>{pesos(p.proyeccionCierre)}</strong><small className={(p.vsPromedioPct ?? 0) > 10 ? 'malo' : ''}>{pct(p.vsPromedioPct)} vs promedio</small></div>
+          <div className="kpi"><span>Ritmo vs. lo habitual</span><strong>{pct(p.ritmoVsHabitualPct)}</strong><small>gasto variable a esta altura del mes</small></div>
+          <div className="kpi"><span>Cuotas pendientes</span><strong>{pesos(d.cuotas.totalPendienteARS)}</strong><small>{d.cuotas.planes.length} compras en cuotas</small></div>
+        </section>
+
+        {d.anomalias.length > 0 && (
+          <section className="tarjeta alertas">
+            <h2>Para revisar</h2>
+            <ul>{d.anomalias.map((a, i) => <li key={i}><span aria-hidden>{ICONO[a.tipo]}</span>{a.detalle}</li>)}</ul>
+          </section>
+        )}
+
+        <div className="grilla-2">
+          <section className="tarjeta">
+            <h2>¿En qué se fue la plata?</h2>
+            <p className="nota">{nombreMes(r.mes)} · variación contra {r.comparadoHastaDia ? `los primeros ${r.comparadoHastaDia} días del mes anterior` : 'el mes anterior'}</p>
+            <BarrasCategorias datos={r.porCategoria.slice(0, 8)} />
+          </section>
+          <section className="tarjeta">
+            <h2>¿Gasto más o es la inflación?</h2>
+            <p className="nota">Gasto mensual en pesos de cada mes vs. llevado a pesos de hoy con el IPC{d.evolucion[0]?.fuente === 'ejemplo' ? ' (IPC de ejemplo, sin conexión)' : ''}</p>
+            <LineaEvolucion datos={d.evolucion} />
+          </section>
+        </div>
+
+        <section className="tarjeta">
+          <h2>Suscripciones y débitos</h2>
+          {aumentaronMas.length > 0 && (
+            <p className="nota destacada">
+              {aumentaronMas.map((s) => s.comercio).join(', ')} {aumentaronMas.length > 1 ? 'aumentaron' : 'aumentó'} más que la inflación del mismo período.
+            </p>
+          )}
+          <table>
+            <thead><tr><th>Servicio</th><th>Monto</th><th>Aumento</th><th>Inflación</th><th>Próximo cobro</th><th>Por año</th></tr></thead>
+            <tbody>
+              {d.subs.map((s) => (
+                <tr key={s.comercio + s.moneda}>
+                  <td>{s.comercio}{s.tipo === 'servicio' && <span className="chip">servicio</span>}</td>
+                  <td>{s.moneda === 'USD' ? usd(s.montoActual) : pesos(s.montoActual)}</td>
+                  <td className={s.inflacionMismoPeriodoPct !== null && s.aumentoDesdeInicioPct > s.inflacionMismoPeriodoPct + 2 ? 'malo' : ''}>{pct(s.aumentoDesdeInicioPct)}</td>
+                  <td>{s.inflacionMismoPeriodoPct === null ? '—' : pct(s.inflacionMismoPeriodoPct)}</td>
+                  <td>{fechaCorta(s.proximoCobroEstimado)}</td>
+                  <td>{s.moneda === 'USD' ? usd(s.costoAnualEstimado) : pesos(s.costoAnualEstimado)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+
+        <div className="grilla-2">
+          <section className="tarjeta">
+            <h2>Cuotas que vienen</h2>
+            <ColumnasCuotas datos={d.cuotas.compromisoPorMes} />
+            <ul className="lista">
+              {d.cuotas.planes.map((c) => (
+                <li key={c.comercio}><span>{c.comercio} · {c.cuotaActual}/{c.cuotasTotal}</span><span>{pesos(c.montoCuota)}/mes hasta {nombreMes(c.ultimaCuotaMes)}</span></li>
+              ))}
+            </ul>
+          </section>
+          <section className="tarjeta">
+            <h2>Presupuestos y metas</h2>
+            {d.presupuestos.map((b) => (
+              <div key={b.categoria} className="presupuesto">
+                <div className="fila"><span>{b.categoria}</span><span className={`estado ${b.estado}`}>{ESTADO[b.estado]}</span></div>
+                <div className="progreso"><span className={b.estado} style={{ width: `${Math.min(100, b.usadoPct)}%` }} /></div>
+                <small>{pesos(b.gastado)} de {pesos(b.presupuesto)} · {b.estado === 'excedido' ? `te pasaste ${pesos(b.gastado - b.presupuesto)}` : `${pesos(b.disponiblePorDia)} por día`}</small>
+              </div>
+            ))}
+            {d.metas.map((m) => (
+              <div key={m.meta} className="presupuesto meta">
+                <div className="fila"><span>🎯 {m.meta}</span><span className={`estado ${m.llega ? 'en_linea' : 'excedido'}`}>{m.llega ? 'Llegás' : 'No llegás'}</span></div>
+                <div className="progreso"><span className="en_linea" style={{ width: `${(m.ahorradoUsd / m.objetivoUsd) * 100}%` }} /></div>
+                <small>{usd(m.ahorradoUsd)} de {usd(m.objetivoUsd)} · necesitás {usd(m.ahorroNecesarioPorMesUsd)}/mes y venís ahorrando {usd(m.ahorroPromedioRealPorMesUsd)}</small>
+              </div>
+            ))}
+          </section>
+        </div>
+      </main>
+      <Chat disponible={d.estado.chatDisponible} onCambio={cargar} />
+    </div>
+  );
+}
+
+function Login({ onOk }: { onOk: () => void }) {
+  const [clave, setClave] = useState('');
+  const [error, setError] = useState('');
+  async function entrar(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      await api.login(clave);
+      onOk();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+  return (
+    <main className="vacio">
+      <form className="login" onSubmit={entrar}>
+        <h1>💸 Billetera IA</h1>
+        <p className="sub">Tus datos están cifrados. Ingresá tu contraseña.</p>
+        <input type="password" autoComplete="current-password" value={clave} onChange={(e) => setClave(e.target.value)} placeholder="Contraseña" autoFocus />
+        <button className="boton">Entrar</button>
+        {error && <p className="error">{error}</p>}
+      </form>
+    </main>
+  );
+}

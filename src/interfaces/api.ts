@@ -100,6 +100,7 @@ export function crearAPI(app: App, opciones: OpcionesAPI = {}) {
   api.get('/cuotas', async (c) => c.json(await herramienta('cuotas_pendientes', {})));
   api.get('/anomalias', async (c) => c.json(await herramienta('anomalias', { mes: c.req.query('mes') })));
   api.get('/proyeccion', async (c) => c.json(await herramienta('proyeccion_mes', {})));
+  api.get('/proximos-meses', async (c) => c.json(await herramienta('proyeccion_proximos_meses', { meses: Number(c.req.query('meses') ?? 4) })));
   api.get('/presupuestos', async (c) => c.json(await herramienta('estado_presupuestos', {})));
   api.get('/metas', async (c) => c.json(await herramienta('estado_metas', {})));
 

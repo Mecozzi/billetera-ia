@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { compacto, nombreMes, pesos, pct } from './formato';
-import type { PuntoEvolucion } from './api';
+import type { MesProyectado, PuntoEvolucion } from './api';
 
 /** Barras horizontales, una sola serie (un solo tono). Etiqueta y valor en texto, no en color. */
 export function BarrasCategorias({ datos }: { datos: Array<{ categoria: string; total: number; pctDelTotal: number; vsMesAnteriorPct: number | null }> }) {
@@ -86,6 +86,41 @@ export function ColumnasCuotas({ datos }: { datos: Array<{ mes: string; total: n
           <span className="columna-mes">{nombreMes(d.mes).slice(0, 3)}</span>
         </div>
       ))}
+    </div>
+  );
+}
+
+const COMPONENTES = [
+  { clave: 'cuotas', nombre: 'Cuotas', clase: 'serie-1' },
+  { clave: 'suscripcionesYServicios', nombre: 'Suscripciones y servicios', clase: 'serie-2' },
+  { clave: 'variable', nombre: 'Gasto variable habitual', clase: 'serie-3' },
+] as const;
+
+/** Próximos meses: gasto proyectado apilado por componente (con 2px de separación) y el ingreso esperado como referencia. */
+export function FlujoProximosMeses({ meses }: { meses: MesProyectado[] }) {
+  const max = Math.max(...meses.map((m) => Math.max(m.totalGastos, m.ingresos)), 1);
+  return (
+    <div>
+      <div className="flujo" role="img" aria-label="Gasto proyectado por mes y componente">
+        {meses.map((m) => (
+          <div key={m.mes} className="flujo-mes">
+            <div className="flujo-columna" title={`${nombreMes(m.mes)}\nIngresos esperados ${pesos(m.ingresos)}\nCuotas ${pesos(m.cuotas)}\nSuscripciones y servicios ${pesos(m.suscripcionesYServicios)}\nVariable ${pesos(m.variable)}\nAhorro ${pesos(m.ahorro)}`}>
+              <span className="flujo-ingreso" style={{ bottom: `${(m.ingresos / max) * 100}%` }} />
+              <span className="flujo-pila" style={{ height: `${(m.totalGastos / max) * 100}%` }}>
+                {[...COMPONENTES].reverse().map((c) => (
+                  <span key={c.clave} className={`flujo-seg ${c.clase}`} style={{ flexGrow: m[c.clave] }} />
+                ))}
+              </span>
+            </div>
+            <strong>{compacto(m.totalGastos)}</strong>
+            <span className="columna-mes">{nombreMes(m.mes)}</span>
+          </div>
+        ))}
+      </div>
+      <div className="leyenda">
+        {COMPONENTES.map((c) => <span key={c.clave}><i className={`dot ${c.clase}`} />{c.nombre}</span>)}
+        <span><i className="linea-ingreso" />Ingreso esperado</span>
+      </div>
     </div>
   );
 }

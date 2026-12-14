@@ -85,3 +85,37 @@ describe('resumen', () => {
     expect(r.porCategoria.reduce((s, c) => s + c.total, 0)).toBeCloseTo(r.gastosARS, 0);
   });
 });
+
+import { proyectarFlujo } from '../src/analisis/flujo.js';
+
+describe('proyección de los próximos meses', () => {
+  const ipc = new Map([['2026-09', 2], ['2026-10', 2], ['2026-11', 2]]);
+  const p = proyectarFlujo(movs, HOY, 6, ipc, 1500);
+
+  it('proyecta las cuotas exactas con su número de cuota', () => {
+    expect(p.meses[0]).toMatchObject({ mes: '2027-01', cuotas: 147_500 });
+    expect(p.meses[0].detalleCuotas).toEqual([
+      { comercio: 'Frávega', monto: 62_500, cuota: '6/12' },
+      { comercio: 'Aerolíneas Argentinas', monto: 85_000, cuota: '3/6' },
+    ]);
+    expect(p.meses[3].detalleCuotas.find((c) => c.comercio === 'Aerolíneas Argentinas')?.cuota).toBe('6/6');
+    expect(p.meses[4].cuotas).toBe(62_500);
+  });
+
+  it('avisa cuándo termina cada plan y cuánto libera', () => {
+    expect(p.alivios).toEqual([
+      { comercio: 'Aerolíneas Argentinas', ultimaCuota: '2027-04', liberaPorMes: 85_000, desde: '2027-05' },
+      { comercio: 'Frávega', ultimaCuota: '2027-07', liberaPorMes: 62_500, desde: '2027-08' },
+    ]);
+  });
+
+  it('ajusta lo que no es cuota por la inflación esperada y cierra la cuenta', () => {
+    expect(p.supuestos.inflacionMensualPct).toBe(2);
+    expect(p.meses[1].variable / p.meses[0].variable).toBeCloseTo(1.02, 3);
+    for (const m of p.meses) {
+      expect(m.totalGastos).toBeCloseTo(m.cuotas + m.suscripcionesYServicios + m.variable, 0);
+      expect(m.ahorro).toBeCloseTo(m.ingresos - m.totalGastos, 0);
+    }
+    expect(p.mesMasPesado).toBe('2027-04');
+  });
+});

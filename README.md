@@ -2,7 +2,7 @@
 
 **Agente de IA de finanzas personales pensado para Argentina.** Le subís el CSV del banco o el PDF del resumen de la tarjeta (o le mandás la foto de un ticket por Telegram) y le preguntás en lenguaje natural:
 
-> *"¿Qué suscripciones me aumentaron más que la inflación?"* · *"¿Cuánto gasté en delivery en dólares?"* · *"¿Gasto más en el súper que en julio o es todo inflación?"* · *"¿Cuánto tengo comprometido en cuotas en enero?"* · *"¿Llego con la plata para el viaje?"*
+> *"¿Qué suscripciones me aumentaron más que la inflación?"* · *"¿Cómo vengo el mes que viene con las cuotas?"* · *"¿Cuánto gasté en delivery en dólares?"* · *"¿Gasto más en el súper que en julio o es todo inflación?"* · *"¿Cuánto tengo comprometido en cuotas en enero?"* · *"¿Llego con la plata para el viaje?"*
 
 El agente (Claude con *tool use*) decide qué herramientas usar, consulta tus datos, el dólar del día y la inflación del INDEC, y responde con números reales. Nunca inventa montos: todo sale de una herramienta.
 
@@ -22,7 +22,7 @@ El agente (Claude con *tool use*) decide qué herramientas usar, consulta tus da
 | 💳 **Sigue las cuotas** | Cuántas faltan, saldo pendiente, cuándo termina cada compra y cuánto te comprometen los próximos meses. |
 | 🚨 **Encuentra cosas raras** | Gastos inusuales (mediana + MAD, robusto a outliers), posibles dobles cobros y categorías que se dispararon contra tu promedio. Todo explicable, sin caja negra. |
 | 📈 **Nominal vs. real** | Ajusta por IPC para responder si gastás más o si es la inflación. Convierte gastos a dólares **a la cotización de cada día** (oficial, blue, MEP o tarjeta). |
-| 🔮 **Proyecta el mes** | Gastado + lo que solés gastar desde este día a fin de mes + suscripciones y cuotas pendientes. |
+| 🔮 **Proyecta el mes y los que vienen** | Cierre del mes en curso (gastado + lo que solés gastar de acá a fin de mes + fijos pendientes) y flujo de caja de los próximos meses: cuotas exactas con su número, suscripciones, gasto habitual e ingresos ajustados por inflación esperada, ahorro en pesos y dólares, el mes más pesado y cuándo te liberás de cada cuota. |
 | 🎯 **Presupuestos y metas** | Presupuestos por categoría con "disponible por día" y metas de ahorro en dólares que contrastan lo necesario con lo que realmente te sobra cada mes. |
 
 ## 🔒 Seguridad y privacidad
@@ -52,7 +52,7 @@ flowchart LR
   T --> AG
   C --> AG
   M --> H
-  AG[Agente<br/>loop de tool use<br/>con Claude] --> H[18 herramientas<br/>validadas con zod]
+  AG[Agente<br/>loop de tool use<br/>con Claude] --> H[19 herramientas<br/>validadas con zod]
   H --> AN[Análisis<br/>funciones puras]
   H --> DB[(SQLite)]
   H --> EX[Dólar e inflación<br/>dolarapi · argentinadatos<br/>con caché y fallback]
@@ -61,7 +61,7 @@ flowchart LR
 
 - **Web**: dashboard + chat que muestra qué herramientas usó el agente para cada respuesta.
 - **Telegram**: le escribís, le mandás el resumen o la foto del ticket desde el celular. El día 1 de cada mes te manda el reporte del mes que cerró. Solo responde a los chats autorizados.
-- **MCP**: las mismas 18 herramientas, disponibles desde Claude Desktop, Claude Code o Cursor.
+- **MCP**: las mismas 19 herramientas, disponibles desde Claude Desktop, Claude Code o Cursor.
 - **CLI**: `npm run chat`.
 
 ## Decisiones de diseño
@@ -126,7 +126,7 @@ docker compose --profile telegram up --build   # + bot de Telegram
 ## Tests y evals
 
 ```bash
-npm test          # 78 tests: parsers, categorizador, análisis, loop agéntico, API, MCP, datos de mercado y seguridad
+npm test          # 81 tests: parsers, categorizador, análisis, loop agéntico, API, MCP, datos de mercado y seguridad
 (cd web && npm test)
 npm run evals     # casos contra Claude real (requiere ANTHROPIC_API_KEY)
 ```

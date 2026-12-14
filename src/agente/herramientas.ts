@@ -11,6 +11,7 @@ import { analizarCuotas } from '../analisis/cuotas.js';
 import { ajustarPorInflacion, variacionReal } from '../analisis/inflacion.js';
 import { definirMeta, definirPresupuesto, estadoMetas, estadoPresupuestos, simularAhorro } from '../analisis/planificacion.js';
 import { proyectarMes } from '../analisis/proyeccion.js';
+import { proyectarFlujo } from '../analisis/flujo.js';
 import { agrupar, esGastoARS, resumenMes } from '../analisis/resumen.js';
 import { detectarSuscripciones } from '../analisis/suscripciones.js';
 
@@ -126,6 +127,17 @@ export const HERRAMIENTAS: Herramienta[] = [
     descripcion: 'Proyecta cómo cierra el mes en curso: separa gastos fijos (suscripciones, cuotas) del variable proyectado al ritmo actual, y compara con el promedio.',
     esquema: z.object({}),
     ejecutar: (_i, ctx) => proyectarMes(todos(ctx), ctx.hoy()),
+  }),
+  def({
+    nombre: 'proyeccion_proximos_meses',
+    descripcion:
+      'Flujo de caja de los próximos meses: ingresos esperados, cuotas (exactas, con número de cuota), suscripciones y servicios, gasto variable habitual, ahorro proyectado en pesos y dólares, qué cuotas terminan y cuánto liberan, y cuál es el mes más pesado. Para "¿cómo vengo el mes que viene?" o "¿cuándo me libero de cuotas?".',
+    esquema: z.object({ meses: z.number().int().min(1).max(12).default(3) }),
+    ejecutar: async ({ meses }, ctx) => {
+      const { serie } = await ctx.mercado.inflacionMensual();
+      const mep = await ctx.mercado.dolarActual('mep');
+      return proyectarFlujo(todos(ctx), ctx.hoy(), meses, serie, mep.venta);
+    },
   }),
   def({
     nombre: 'convertir_a_dolares',

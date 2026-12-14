@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, NoAutenticado, type Anomalia, type Cuotas, type Estado, type Meta, type Presupuesto, type Proyeccion, type PuntoEvolucion, type Resumen, type Suscripcion } from './api';
-import { BarrasCategorias, ColumnasCuotas, LineaEvolucion } from './Graficos';
+import { api, NoAutenticado, type Anomalia, type Cuotas, type Estado, type Meta, type Presupuesto, type Proyeccion, type ProximosMeses, type PuntoEvolucion, type Resumen, type Suscripcion } from './api';
+import { BarrasCategorias, ColumnasCuotas, FlujoProximosMeses, LineaEvolucion } from './Graficos';
 import { Chat } from './Chat';
 import { fechaCorta, nombreMes, pct, pesos, usd } from './formato';
 
 interface Datos {
   estado: Estado; resumen: Resumen; subs: Suscripcion[]; cuotas: Cuotas; anomalias: Anomalia[];
-  proyeccion: Proyeccion; presupuestos: Presupuesto[]; metas: Meta[]; evolucion: PuntoEvolucion[];
+  proyeccion: Proyeccion; proximos: ProximosMeses; presupuestos: Presupuesto[]; metas: Meta[]; evolucion: PuntoEvolucion[];
 }
 
 const ICONO: Record<Anomalia['tipo'], string> = { gasto_inusual: '💥', posible_duplicado: '⚠️', categoria_disparada: '📈' };
@@ -22,10 +22,10 @@ export function App() {
     try {
       const estado = await api.estado();
       const mes = (estado.hasta ?? estado.hoy).slice(0, 7);
-      const [resumen, subs, cuotas, anomalias, proyeccion, presupuestos, metas, evolucion] = await Promise.all([
-        api.resumen(mes), api.suscripciones(), api.cuotas(), api.anomalias(mes), api.proyeccion(), api.presupuestos(), api.metas(), api.evolucion(),
+      const [resumen, subs, cuotas, anomalias, proyeccion, proximos, presupuestos, metas, evolucion] = await Promise.all([
+        api.resumen(mes), api.suscripciones(), api.cuotas(), api.anomalias(mes), api.proyeccion(), api.proximosMeses(), api.presupuestos(), api.metas(), api.evolucion(),
       ]);
-      setD({ estado, resumen, subs, cuotas, anomalias, proyeccion, presupuestos, metas, evolucion });
+      setD({ estado, resumen, subs, cuotas, anomalias, proyeccion, proximos, presupuestos, metas, evolucion });
     } catch (e) {
       if (e instanceof NoAutenticado) setLogin(true);
       else setError((e as Error).message);
@@ -119,6 +119,25 @@ export function App() {
             <LineaEvolucion datos={d.evolucion} />
           </section>
         </div>
+
+        <section className="tarjeta">
+          <h2>¿Cómo venís los próximos meses?</h2>
+          <p className="nota">Estimación: cuotas exactas + suscripciones + tu gasto habitual, con {pct(d.proximos.supuestos.inflacionMensualPct, false)} de inflación mensual esperada.</p>
+          <div className="grilla-flujo">
+            <FlujoProximosMeses meses={d.proximos.meses} />
+            <ul className="lista flujo-detalle">
+              {d.proximos.meses.map((m) => (
+                <li key={m.mes}>
+                  <span>{nombreMes(m.mes)}{m.mes === d.proximos.mesMasPesado && <span className="chip">el más pesado</span>}</span>
+                  <span>{m.ahorro >= 0 ? 'te sobran' : 'te faltan'} <b className={m.ahorro < 0 ? 'malo' : ''}>{pesos(Math.abs(m.ahorro))}</b>{m.ahorroUSD !== null && ` (${usd(Math.abs(m.ahorroUSD))})`}</span>
+                </li>
+              ))}
+              {d.proximos.alivios.map((a) => (
+                <li key={a.comercio} className="alivio"><span>🎉 Desde {nombreMes(a.desde)}</span><span>terminás {a.comercio}: se liberan {pesos(a.liberaPorMes)}/mes</span></li>
+              ))}
+            </ul>
+          </div>
+        </section>
 
         <section className="tarjeta">
           <h2>Suscripciones y débitos</h2>

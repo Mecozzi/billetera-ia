@@ -50,7 +50,7 @@ export function Chat({ disponible, onCambio }: { disponible: boolean; onCambio: 
     <aside className="chat">
       <header>
         <h2>Preguntale a tu billetera</h2>
-        <p>Un agente con Claude que consulta tus datos con 18 herramientas.</p>
+        <p>Un agente con Claude que consulta tus datos con 19 herramientas.</p>
       </header>
       <div className="chat-mensajes">
         {mensajes.length === 0 && (

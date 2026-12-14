@@ -29,6 +29,13 @@ export interface Presupuesto { categoria: string; presupuesto: number; gastado: 
 export interface Meta { meta: string; objetivoUsd: number; ahorradoUsd: number; faltaUsd: number; ahorroNecesarioPorMesUsd: number; ahorroPromedioRealPorMesUsd: number; llega: boolean; fechaObjetivo: string }
 export interface PuntoEvolucion { mes: string; gastos: number; gastosEnPesosDeHoy: number; fuente: string }
 export interface AccionPendiente { id: string; herramienta: string; input: Record<string, unknown> }
+export interface MesProyectado { mes: string; ingresos: number; cuotas: number; suscripcionesYServicios: number; variable: number; totalGastos: number; ahorro: number; ahorroUSD: number | null; detalleCuotas: Array<{ comercio: string; monto: number; cuota: string }> }
+export interface ProximosMeses {
+  meses: MesProyectado[];
+  supuestos: { inflacionMensualPct: number; mesesDeHistoria: number };
+  alivios: Array<{ comercio: string; ultimaCuota: string; liberaPorMes: number; desde: string }>;
+  mesMasPesado: string | null;
+}
 export interface RespuestaChat { texto: string; pasos: Array<{ herramienta: string; ok: boolean; ms: number }>; pendientes: AccionPendiente[] }
 
 const JSON_H = { 'content-type': 'application/json' };
@@ -48,6 +55,7 @@ export const api = {
   proyeccion: () => req<Proyeccion>('/proyeccion'),
   presupuestos: () => req<Presupuesto[]>('/presupuestos'),
   metas: () => req<Meta[]>('/metas'),
+  proximosMeses: () => req<ProximosMeses>('/proximos-meses?meses=4'),
   evolucion: () => req<PuntoEvolucion[]>('/evolucion?meses=6'),
   chat: (mensaje: string, sesion: string) => post<RespuestaChat>('/chat', { mensaje, sesion }),
   importar: (archivo: File) => {

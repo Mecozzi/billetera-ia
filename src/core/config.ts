@@ -1,3 +1,13 @@
+// Carga el archivo .env de la carpeta del proyecto (Node 20.12+ lo trae incorporado, sin dependencias).
+// Las variables que ya estén definidas en el sistema tienen prioridad. En los tests no se carga.
+if (!process.env.VITEST) {
+  try {
+    process.loadEnvFile('.env');
+  } catch {
+    // sin .env: se usan las variables del entorno
+  }
+}
+
 export const config = {
   dbPath: process.env.DB_PATH ?? './billetera.db',
   /** Clave de cifrado de la base (SQLCipher). Obligatoria en producción. */

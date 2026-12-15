@@ -5,7 +5,7 @@
   "type": "module",
   "private": true,
   "engines": {
-    "node": ">=20"
+    "node": ">=20.12"
   },
   "scripts": {
     "dev": "tsx watch src/interfaces/servidor.ts",
@@ -20,7 +20,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
     "definir-clave": "tsx src/cli/definir-clave.ts",
-    "generar-clave": "tsx src/cli/generar-clave.ts"
+    "generar-clave": "tsx src/cli/generar-clave.ts",
+    "iniciar": "node dist/iniciar.js"
   },
   "license": "MIT",
   "dependencies": {

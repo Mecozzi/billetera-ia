@@ -90,6 +90,16 @@ npm run definir-clave         # contraseña del dashboard
 npm run dev                   # http://localhost:3000
 ```
 
+### En Windows, sin abrir la terminal
+
+Con el `.env` completo, una sola vez:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\instalar.ps1
+```
+
+Compila todo, la configura para **arrancar sola al iniciar sesión** (en segundo plano, sin ventanas; con el bot de Telegram si está configurado) y crea el acceso directo **Billetera IA** en el escritorio. Los logs quedan en `logs\billetera.log`. Para detenerla: `windows\detener.ps1`; para quitar el inicio automático (sin borrar datos): `windows\desinstalar.ps1`.
+
 Para desarrollo del frontend con recarga en caliente: `npm run dev` en la raíz y `npm run dev` en `web/` (Vite hace de proxy de `/api`).
 
 Con Docker:

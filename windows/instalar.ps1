@@ -19,6 +19,8 @@ if (-not (Select-String -Path '.env' -Pattern '^DB_ENCRYPTION_KEY=.+' -Quiet)) {
   Write-Host 'IMPORTANTE: guarda una copia del archivo .env en un lugar seguro. Sin esa clave los datos no se pueden recuperar.' -ForegroundColor Yellow
 }
 
+# Si ya estaba corriendo (actualizacion), se detiene para poder reemplazar los archivos.
+& (Join-Path $PSScriptRoot 'detener.ps1')
 Write-Host '1/3 Instalando dependencias y compilando...'
 # --ignore-scripts: la base cifrada ya trae el binario para Windows; sin esto npm intenta
 # compilarla y pide Visual Studio con C++. Solo esbuild necesita su script de instalacion.

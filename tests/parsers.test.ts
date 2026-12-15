@@ -218,3 +218,12 @@ Pago RAPPI ARG SAS
     expect(normalizarComercio('Pago con QR Supermercados Dia')).toBe('Día');
   });
 });
+
+describe('CSV con categoría', () => {
+  it('respeta la columna categoría si coincide con una categoría conocida', () => {
+    const csv = 'fecha,descripcion,monto,categoria\n2026-11-03,KIOSCO LA ESQUINA,-1500,Supermercado\n2026-11-04,ALGO RARO,-200,Inventada\n';
+    const { movimientos } = parsearCSV(csv, 'respaldo.csv');
+    expect(movimientos[0].categoria).toBe('Supermercado');
+    expect(movimientos[1].categoria).toBeUndefined();
+  });
+});

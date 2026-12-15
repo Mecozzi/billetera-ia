@@ -143,8 +143,8 @@ export interface ResultadoInsercion {
 
 export function insertarMovimientos(db: DB, movs: MovimientoNuevo[]): ResultadoInsercion {
   const stmt = db.prepare(`INSERT OR IGNORE INTO movimientos
-    (fecha, descripcion, comercio, monto, moneda, tipo, cuota_actual, cuotas_total, origen, hash)
-    VALUES (@fecha, @descripcion, @comercio, @monto, @moneda, @tipo, @cuotaActual, @cuotasTotal, @origen, @hash)`);
+    (fecha, descripcion, comercio, monto, moneda, tipo, categoria, categorizado_por, cuota_actual, cuotas_total, origen, hash)
+    VALUES (@fecha, @descripcion, @comercio, @monto, @moneda, @tipo, @categoria, @categorizadoPor, @cuotaActual, @cuotasTotal, @origen, @hash)`);
   const res: ResultadoInsercion = { insertados: 0, duplicados: 0, ids: [] };
   const vistos = new Map<string, number>();
   db.transaction(() => {
@@ -156,6 +156,8 @@ export function insertarMovimientos(db: DB, movs: MovimientoNuevo[]): ResultadoI
       const r = stmt.run({
         ...m,
         descripcion: redactar(m.descripcion),
+        categoria: m.categoria ?? 'Otros',
+        categorizadoPor: m.categoria ? 'usuario' : 'sin_clasificar',
         cuotaActual: m.cuotaActual ?? null,
         cuotasTotal: m.cuotasTotal ?? null,
         comercio: normalizarComercio(redactar(m.descripcion)),

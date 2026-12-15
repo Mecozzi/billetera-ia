@@ -30,6 +30,8 @@ export interface MovimientoNuevo {
   cuotaActual?: number | null;
   cuotasTotal?: number | null;
   origen: string;
+  /** Categoría ya conocida (p. ej. de un CSV exportado por la misma app). Se guarda como elegida por el usuario. */
+  categoria?: Categoria;
 }
 
 export interface Movimiento extends MovimientoNuevo {

@@ -1,6 +1,6 @@
 import Papa from 'papaparse';
 import { parsearFecha, parsearMonto } from '../core/formato.js';
-import type { MovimientoNuevo } from '../core/tipos.js';
+import { CATEGORIAS, type Categoria, type MovimientoNuevo } from '../core/tipos.js';
 
 const COLS = {
   fecha: /^(fecha|date|fecha (de )?(operaci[oó]n|movimiento|compra))$/i,
@@ -10,6 +10,7 @@ const COLS = {
   credito: /^(cr[eé]dito|haber|ingreso|abono)s?$/i,
   moneda: /^(moneda|currency)$/i,
   cuotas: /^(cuotas?|cuota)$/i,
+  categoria: /^(categor[ií]a|category)$/i,
 };
 
 export interface ErrorFila {
@@ -36,6 +37,9 @@ export function parsearCSV(contenido: string, origen: string): { movimientos: Mo
   const cCred = col(COLS.credito);
   const cMoneda = col(COLS.moneda);
   const cCuotas = col(COLS.cuotas);
+  const cCategoria = col(COLS.categoria);
+  const categoriaDe = (v: string | undefined): Categoria | undefined =>
+    CATEGORIAS.find((c) => c.toLowerCase() === v?.trim().toLowerCase());
   if (!cFecha || !cDesc || (!cMonto && !cDeb && !cCred)) {
     throw new Error(`No reconozco las columnas del CSV (${headers.join(', ')}). Necesito fecha, descripción y monto (o débito/crédito).`);
   }
@@ -64,6 +68,7 @@ export function parsearCSV(contenido: string, origen: string): { movimientos: Mo
         cuotaActual: cuotas ? Number(cuotas[1]) : null,
         cuotasTotal: cuotas ? Number(cuotas[2]) : null,
         origen,
+        ...(cCategoria && categoriaDe(fila[cCategoria]) ? { categoria: categoriaDe(fila[cCategoria]) } : {}),
       });
     } catch (e) {
       errores.push({ fila: i + 2, error: (e as Error).message });

@@ -121,3 +121,20 @@ describe('proyección de los próximos meses', () => {
     expect(p.mesMasPesado).toBe('2027-04');
   });
 });
+
+import { compararMeses } from '../src/analisis/resumen.js';
+
+describe('comparar dos meses', () => {
+  const ipc = new Map([['2026-10', 2], ['2026-11', 3]]);
+  const c = compararMeses(movs, '2026-11', '2026-09', ipc);
+  it('ordena los meses y separa variación nominal de real', () => {
+    expect(c.a.mes).toBe('2026-09');
+    expect(c.b.mes).toBe('2026-11');
+    expect(c.inflacionEntreMesesPct).toBeCloseTo(5.1, 1);
+    expect(c.variacionRealPct!).toBeLessThan(c.variacionNominalPct!);
+  });
+  it('detalla cada categoría y la suma cierra con el total', () => {
+    expect(c.porCategoria.reduce((s, x) => s + x.b, 0)).toBeCloseTo(c.b.total, 0);
+    expect(c.porCategoria.find((x) => x.categoria === 'Suscripciones')).toBeDefined();
+  });
+});

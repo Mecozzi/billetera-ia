@@ -13,7 +13,7 @@ import { mesDe, rangoMeses, sumarMeses } from '../core/formato.js';
 import { CATEGORIAS } from '../core/tipos.js';
 import { ejecutarHerramienta } from '../agente/herramientas.js';
 import { importarArchivo } from '../importadores/index.js';
-import { totalesPorMes } from '../analisis/resumen.js';
+import { compararMeses, totalesPorMes } from '../analisis/resumen.js';
 import { ajustarPorInflacion } from '../analisis/inflacion.js';
 
 export interface OpcionesAPI {
@@ -103,6 +103,17 @@ export function crearAPI(app: App, opciones: OpcionesAPI = {}) {
   api.get('/proximos-meses', async (c) => c.json(await herramienta('proyeccion_proximos_meses', { meses: Number(c.req.query('meses') ?? 4) })));
   api.get('/presupuestos', async (c) => c.json(await herramienta('estado_presupuestos', {})));
   api.get('/metas', async (c) => c.json(await herramienta('estado_metas', {})));
+
+  /** Meses que tienen movimientos, del más nuevo al más viejo (para el selector del dashboard). */
+  api.get('/meses', (c) =>
+    c.json((app.db.prepare("SELECT DISTINCT substr(fecha, 1, 7) AS mes FROM movimientos ORDER BY mes DESC").all() as Array<{ mes: string }>).map((r) => r.mes)),
+  );
+
+  api.get('/comparar', async (c) => {
+    const { a, b } = z.object({ a: z.string().regex(/^\d{4}-\d{2}$/), b: z.string().regex(/^\d{4}-\d{2}$/) }).parse(c.req.query());
+    const { serie } = await app.ctx.mercado.inflacionMensual();
+    return c.json(compararMeses(listarMovimientos(app.db), a, b, serie));
+  });
 
   api.get('/movimientos', (c) => {
     const q = c.req.query();

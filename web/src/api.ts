@@ -36,6 +36,15 @@ export interface ProximosMeses {
   alivios: Array<{ comercio: string; ultimaCuota: string; liberaPorMes: number; desde: string }>;
   mesMasPesado: string | null;
 }
+export interface Comparacion {
+  a: { mes: string; total: number };
+  b: { mes: string; total: number };
+  variacionNominalPct: number | null;
+  variacionRealPct: number | null;
+  inflacionEntreMesesPct: number;
+  porCategoria: Array<{ categoria: string; a: number; b: number; diferencia: number; variacionNominalPct: number | null; variacionRealPct: number | null }>;
+}
+export interface Movimiento { id: number; fecha: string; comercio: string; categoria: string; monto: number; moneda: 'ARS' | 'USD'; tipo: 'gasto' | 'ingreso'; cuotaActual: number | null; cuotasTotal: number | null }
 export interface RespuestaChat { texto: string; pasos: Array<{ herramienta: string; ok: boolean; ms: number }>; pendientes: AccionPendiente[] }
 
 const JSON_H = { 'content-type': 'application/json' };
@@ -55,6 +64,9 @@ export const api = {
   proyeccion: () => req<Proyeccion>('/proyeccion'),
   presupuestos: () => req<Presupuesto[]>('/presupuestos'),
   metas: () => req<Meta[]>('/metas'),
+  meses: () => req<string[]>('/meses'),
+  comparar: (a: string, b: string) => req<Comparacion>(`/comparar?a=${a}&b=${b}`),
+  movimientosDelMes: (mes: string) => req<Movimiento[]>(`/movimientos?desde=${mes}-01&hasta=${mes}-31&limite=500`),
   proximosMeses: () => req<ProximosMeses>('/proximos-meses?meses=4'),
   evolucion: () => req<PuntoEvolucion[]>('/evolucion?meses=6'),
   chat: (mensaje: string, sesion: string) => post<RespuestaChat>('/chat', { mensaje, sesion }),

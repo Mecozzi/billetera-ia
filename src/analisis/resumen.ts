@@ -86,3 +86,50 @@ export function promedioMensual(todos: Movimiento[], mes: string, n: number, fil
   }
   return redondear(suma / n);
 }
+
+export interface ComparacionMeses {
+  a: { mes: string; total: number };
+  b: { mes: string; total: number };
+  variacionNominalPct: number | null;
+  variacionRealPct: number | null;
+  inflacionEntreMesesPct: number;
+  porCategoria: Array<{ categoria: string; a: number; b: number; diferencia: number; variacionNominalPct: number | null; variacionRealPct: number | null }>;
+}
+
+/**
+ * Compara el gasto de dos meses, total y por categoría, en términos nominales y reales:
+ * el mes más viejo se lleva a pesos del más nuevo con el IPC para ver si se gasta más de verdad.
+ */
+export function compararMeses(todos: Movimiento[], mesA: string, mesB: string, ipc: Map<string, number>): ComparacionMeses {
+  const [viejo, nuevo] = mesA <= mesB ? [mesA, mesB] : [mesB, mesA];
+  const porCat = (mes: string) => new Map(agrupar(todos.filter((m) => mesDe(m.fecha) === mes && esGastoARS(m)), (m) => m.categoria).map((g) => [g.clave, g.total]));
+  const cv = porCat(viejo);
+  const cn = porCat(nuevo);
+  // Factor de inflación acumulada entre los dos meses (meses (viejo, nuevo]).
+  let factor = 1;
+  const conocidos = [...ipc.keys()].sort();
+  let ultimo = conocidos.length ? ipc.get(conocidos[conocidos.length - 1])! : 0;
+  for (let m = sumarMeses(viejo, 1); m <= nuevo; m = sumarMeses(m, 1)) {
+    const v = ipc.get(m);
+    if (v !== undefined) ultimo = v;
+    factor *= 1 + (v ?? ultimo) / 100;
+  }
+  const pct = (desde: number, hasta: number) => (desde ? redondear(((hasta - desde) / desde) * 100, 1) : null);
+  const tv = [...cv.values()].reduce((s, x) => s + x, 0);
+  const tn = [...cn.values()].reduce((s, x) => s + x, 0);
+  const categorias = [...new Set([...cv.keys(), ...cn.keys()])];
+  return {
+    a: { mes: viejo, total: redondear(tv) },
+    b: { mes: nuevo, total: redondear(tn) },
+    variacionNominalPct: pct(tv, tn),
+    variacionRealPct: pct(tv * factor, tn),
+    inflacionEntreMesesPct: redondear((factor - 1) * 100, 1),
+    porCategoria: categorias
+      .map((c) => {
+        const a = cv.get(c) ?? 0;
+        const b = cn.get(c) ?? 0;
+        return { categoria: c, a, b, diferencia: redondear(b - a), variacionNominalPct: pct(a, b), variacionRealPct: pct(a * factor, b) };
+      })
+      .sort((x, y) => Math.abs(y.diferencia) - Math.abs(x.diferencia)),
+  };
+}

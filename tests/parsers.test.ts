@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parsearFecha, parsearMonto, sumarMeses } from '../src/core/formato.js';
-import { normalizarComercio } from '../src/core/comercios.js';
+import { categoriaPorReglas, normalizarComercio } from '../src/core/comercios.js';
 import { parsearCSV } from '../src/importadores/csv.js';
 import { parsearTextoResumen } from '../src/importadores/resumen-tarjeta.js';
 
@@ -152,4 +152,69 @@ describe('limpieza de nombres de comercios', () => {
     ['MERPAGO*JUGUETERIA', 'Jugueteria'],
     ['PAYU*AR*ZAPATERIA', 'Zapateria'],
   ])('%s -> %s', (d, e) => expect(normalizarComercio(d)).toBe(e));
+});
+
+import { esResumenDeCuenta, parsearTextoCuenta } from '../src/importadores/resumen-cuenta.js';
+
+describe('resumen de cuenta / billetera (formato del extractor de PDF, datos inventados)', () => {
+  const texto = `1/2
+RESUMEN DE CUENTA EN PESOS
+Saldo inicial: $ 1.000,00
+Entradas: $ 500.100,00
+Salidas: $ -480.000,00
+Saldo final: $ 21.100,00
+DETALLE DE MOVIMIENTOS
+FechaDescripción
+ID de la
+operación
+ValorSaldo
+01-11-2026
+Transferencia recibida 
+TITULAR EJEMPLO
+111111111111$ 500.000,00$ 501.000,00
+02-11-2026
+Pago con QR Supermercados Dia
+222222222222$ -30.000,00$ 471.000,00
+03-11-2026
+Pago de resumen Tarjeta de 
+crédito
+333333333333$ -400.000,00$ 71.000,00
+04-11-2026
+Rendimientos
+444444444444$ 100,00$ 71.100,00
+
+Fecha de generación: 14-12-2026
+Empresa Ejemplo S.R.L. Encuentra nuestros canales de consulta
+2/2
+FechaDescripción
+ID de la
+operación
+ValorSaldo
+13-12-2026
+Pago RAPPI ARG SAS
+555555555555$ -50.000,00$ 21.100,00`;
+
+  it('detecta el tipo de resumen', () => expect(esResumenDeCuenta(texto)).toBe(true));
+
+  it('lee descripciones en varias líneas, verifica saldos y no mezcla el pie de página', () => {
+    const r = parsearTextoCuenta(texto, 'cuenta.pdf');
+    expect(r.inconsistencias).toBe(0);
+    expect(r.movimientos.map((m) => [m.fecha, m.descripcion, m.tipo, m.monto])).toEqual([
+      ['2026-11-01', 'Transferencia recibida TITULAR EJEMPLO', 'ingreso', 500000],
+      ['2026-11-02', 'Pago con QR Supermercados Dia', 'gasto', 30000],
+      ['2026-11-03', 'Pago de resumen Tarjeta de crédito', 'gasto', 400000],
+      ['2026-11-04', 'Rendimientos', 'ingreso', 100],
+      ['2026-12-13', 'Pago RAPPI ARG SAS', 'gasto', 50000],
+    ]);
+  });
+
+  it('marca cuando un saldo no cierra (línea mal leída)', () => {
+    expect(parsearTextoCuenta(texto.replace('$ -30.000,00$ 471.000,00', '$ -3.000,00$ 471.000,00'), 'x').inconsistencias).toBe(1);
+  });
+
+  it('pagar la tarjeta no cuenta como gasto (evita contar dos veces)', () => {
+    expect(categoriaPorReglas(normalizarComercio('Pago de resumen Tarjeta de crédito'), 'Pago de resumen Tarjeta de crédito', 'gasto')).toBe('Transferencias');
+    expect(categoriaPorReglas('Rendimientos', 'Rendimientos', 'ingreso')).toBe('Ingresos');
+    expect(normalizarComercio('Pago con QR Supermercados Dia')).toBe('Día');
+  });
 });

@@ -1,7 +1,7 @@
 import type { Categoria } from './tipos.js';
 
 // Prefijos de procesadores de pago y ruido que los bancos agregan a la descripción.
-const PREFIJOS = /^(MERPAGO\*|MP\*|DLO\*|PAYU\*AR\*|PAYU\*|PAYU AR\*|SQ \*|PP\*|PAYPAL \*|GOOGLE \*|APPLE\.COM\/BILL|DEBITO AUTOMATICO|DEB AUT|COMPRA DEBITO|COMPRA|PAGO)\s*/i;
+const PREFIJOS = /^(PAGO CON QR|PAGO EN TIENDA F[IÍ]SICA|PAGO EN|MERPAGO\*|MP\*|DLO\*|PAYU\*AR\*|PAYU\*|PAYU AR\*|SQ \*|PP\*|PAYPAL \*|GOOGLE \*|APPLE\.COM\/BILL|DEBITO AUTOMATICO|DEB AUT|COMPRA DEBITO|COMPRA|PAGO)\s*/i;
 
 const ALIAS: Array<[RegExp, string]> = [
   [/NETFLIX/i, 'Netflix'],
@@ -27,7 +27,8 @@ const ALIAS: Array<[RegExp, string]> = [
   [/EDENOR/i, 'Edenor'],
   [/EDESUR/i, 'Edesur'],
   [/METROGAS/i, 'Metrogas'],
-  [/NATURGY/i, 'Naturgy'],
+  [/NATURGY|GAS BAN/i, 'Naturgy'],
+  [/TELECENTRO/i, 'Telecentro'],
   [/AYSA/i, 'AySA'],
   [/PERSONAL|TELECOM/i, 'Personal'],
   [/MOVISTAR ARENA/i, 'Movistar Arena'],
@@ -107,6 +108,7 @@ const POR_COMERCIO: Record<string, Categoria> = {
   Edesur: 'Servicios del hogar',
   Metrogas: 'Servicios del hogar',
   Naturgy: 'Servicios del hogar',
+  Telecentro: 'Servicios del hogar',
   AySA: 'Servicios del hogar',
   Personal: 'Servicios del hogar',
   Movistar: 'Servicios del hogar',
@@ -132,7 +134,12 @@ const POR_PALABRA: Array<[RegExp, Categoria]> = [
   [/HOTEL|HOSTEL|AIRBNB|BOOKING|AEROL|FLYBONDI|JETSMART|LATAM|TURISMO/i, 'Viajes'],
   [/UNIVERSIDAD|COLEGIO|INSTITUTO|CURSO|LIBRER/i, 'Educación'],
   [/CINE|TEATRO|TICKET|ENTRADA|STEAM|PLAYSTATION|XBOX|NINTENDO/i, 'Entretenimiento'],
-  [/SUELDO|HABERES|HONORARIOS|ACREDITACION|AGUINALDO/i, 'Ingresos'],
+  // Pagar la tarjeta o mover plata entre cuentas propias no es gasto: los consumos ya vienen en el resumen de la tarjeta.
+  [/PAGO DE RESUMEN|PAGO (DE )?TARJETA|PAGO TC\b|PAGO (VISA|MASTER|AMEX)|INGRESO DE DINERO|RETIRO DE DINERO|EXTRACCION|TRASPASO|DEBIN|COMPRA DE MONEDA EXTRANJERA|COMPRA (DE )?D[OÓ]LARES/i, 'Transferencias'],
+  [/RECARGA DE TRANSP|RECARGA SUBE/i, 'Transporte'],
+  [/SEGURO CAJERO/i, 'Impuestos y comisiones'],
+  [/SUELDO|HABERES|HONORARIOS|ACREDITACION|AGUINALDO|RENDIMIENTO|INTERESES GANADOS|PLAZO FIJO/i, 'Ingresos'],
+  [/DEVOLUCI[OÓ]N|REINTEGRO|CONTRACARGO/i, 'Ingresos'],
   [/TRANSFERENCIA|TRANSF\b/i, 'Transferencias'],
 ];
 

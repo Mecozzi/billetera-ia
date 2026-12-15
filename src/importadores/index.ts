@@ -3,7 +3,8 @@ import { categorizarPendientes, type ResultadoCategorizacion } from '../core/cat
 import { insertarMovimientos, type DB } from '../core/db.js';
 import type { MovimientoNuevo } from '../core/tipos.js';
 import { parsearCSV } from './csv.js';
-import { parsearPDFResumen } from './resumen-tarjeta.js';
+import { parsearTextoResumen } from './resumen-tarjeta.js';
+import { esResumenDeCuenta, parsearTextoCuenta } from './resumen-cuenta.js';
 
 export interface ResultadoImportacion {
   archivo: string;
@@ -19,9 +20,18 @@ export async function importarArchivo(db: DB, ia: ClienteIA | null, nombre: stri
   let errores: string[] = [];
   validarArchivo(nombre, contenido);
   if (/\.pdf$/i.test(nombre)) {
-    const r = await parsearPDFResumen(contenido, nombre);
-    movimientos = r.movimientos;
-    errores = r.descartadas.map((l) => `Línea no interpretada: ${l.trim()}`);
+    const pdf = (await import('pdf-parse/lib/pdf-parse.js')).default;
+    const { text } = await pdf(contenido);
+    if (esResumenDeCuenta(text)) {
+      const r = parsearTextoCuenta(text, nombre);
+      movimientos = r.movimientos;
+      // El saldo de cada línea permite verificar que no se haya leído mal ningún movimiento.
+      if (r.inconsistencias) errores.push(`${r.inconsistencias} movimientos no cierran con el saldo informado: revisá el resumen.`);
+    } else {
+      const r = parsearTextoResumen(text, nombre);
+      movimientos = r.movimientos;
+      errores = r.descartadas.map((l) => `Línea no interpretada: ${l.trim()}`);
+    }
   } else if (/\.(csv|txt)$/i.test(nombre)) {
     const r = parsearCSV(contenido.toString('utf8'), nombre);
     movimientos = r.movimientos;

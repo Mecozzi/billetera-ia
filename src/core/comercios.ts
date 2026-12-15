@@ -1,7 +1,7 @@
 import type { Categoria } from './tipos.js';
 
 // Prefijos de procesadores de pago y ruido que los bancos agregan a la descripción.
-const PREFIJOS = /^(MERPAGO\*|MP\*|DLO\*|PAYU\*|PAYU AR\*|SQ \*|PP\*|PAYPAL \*|GOOGLE \*|APPLE\.COM\/BILL|DEBITO AUTOMATICO|DEB AUT|COMPRA DEBITO|COMPRA|PAGO)\s*/i;
+const PREFIJOS = /^(MERPAGO\*|MP\*|DLO\*|PAYU\*AR\*|PAYU\*|PAYU AR\*|SQ \*|PP\*|PAYPAL \*|GOOGLE \*|APPLE\.COM\/BILL|DEBITO AUTOMATICO|DEB AUT|COMPRA DEBITO|COMPRA|PAGO)\s*/i;
 
 const ALIAS: Array<[RegExp, string]> = [
   [/NETFLIX/i, 'Netflix'],
@@ -30,6 +30,7 @@ const ALIAS: Array<[RegExp, string]> = [
   [/NATURGY/i, 'Naturgy'],
   [/AYSA/i, 'AySA'],
   [/PERSONAL|TELECOM/i, 'Personal'],
+  [/MOVISTAR ARENA/i, 'Movistar Arena'],
   [/MOVISTAR/i, 'Movistar'],
   [/CLARO/i, 'Claro'],
   [/FRAVEGA/i, 'Frávega'],
@@ -40,11 +41,14 @@ const ALIAS: Array<[RegExp, string]> = [
   [/MOSTAZA/i, 'Mostaza'],
   [/MC ?DONALD/i, "McDonald's"],
   [/CLAUDE\.AI|ANTHROPIC/i, 'Claude'],
+  [/APPLE\.COM/i, 'Apple'],
+  [/MICROSOFT/i, 'Microsoft'],
+  [/SMILES/i, 'Smiles'],
   [/OPENAI|CHATGPT/i, 'ChatGPT'],
   [/UDEMY/i, 'Udemy'],
   [/COURSERA/i, 'Coursera'],
   [/IMP\.? ?SELLOS|IMPUESTO DE SELLOS/i, 'Impuesto de sellos'],
-  [/PERCEP|IVA|IIBB|DB\.? ?RG|IMP\.? ?PAIS/i, 'Percepciones e impuestos'],
+  [/PERCEP|\bIVA\b|IIBB|DB\.? ?RG|IMP\.? ?PAIS/i, 'Percepciones e impuestos'],
   [/COMISION|MANTENIMIENTO CUENTA|CARGO/i, 'Comisiones bancarias'],
 ];
 
@@ -54,8 +58,10 @@ export function normalizarComercio(descripcion: string): string {
   for (let i = 0; i < 3 && PREFIJOS.test(s); i++) s = s.replace(PREFIJOS, '');
   for (const [re, nombre] of ALIAS) if (re.test(s)) return nombre;
   s = s
-    .replace(/\b(S\.?A\.?|S\.?R\.?L\.?|SAS|SACIF|CAP(ITAL)?( FED)?|CABA|BS ?AS|ARG|AR)\b\.?/g, ' ')
+    .replace(/\b(S\.?\s?A\.?|S\.?\s?R\.?\s?L\.?|SAS|SACIF|CAP(ITAL)?( FED)?|CABA|BS ?AS|ARG|AR)(?=\s|$|\.)\.?/g, ' ')
     .replace(/[#*]\s*\w*\d\w*/g, ' ') // códigos de terminal
+    .replace(/\b\w*\d{4,}\w*\b/g, ' ') // códigos pegados al nombre (p. ej. un número de póliza)
+    .replace(/[|_]+/g, ' ')
     .replace(/\b\d{3,}\b/g, ' ') // números de sucursal / comprobante
     .replace(/\s+/g, ' ')
     .trim();
@@ -75,6 +81,10 @@ const POR_COMERCIO: Record<string, Categoria> = {
   Max: 'Suscripciones',
   'Prime Video': 'Suscripciones',
   Claude: 'Suscripciones',
+  Apple: 'Suscripciones',
+  Microsoft: 'Suscripciones',
+  'Movistar Arena': 'Entretenimiento',
+  Smiles: 'Viajes',
   ChatGPT: 'Suscripciones',
   PedidosYa: 'Delivery y restaurantes',
   Rappi: 'Delivery y restaurantes',
@@ -117,7 +127,7 @@ const POR_PALABRA: Array<[RegExp, Categoria]> = [
   [/RESTO|RESTAURANT|PARRILLA|PIZZ|CAFE|BAR\b|HELADER|BURGER|SUSHI|DELIVERY|RAPPI/i, 'Delivery y restaurantes'],
   [/COMBUSTIBLE|YPF|SHELL|AXION|PUMA ENERGY|PEAJE|ESTACIONAM|TAXI|REMIS|TREN|SUBTE/i, 'Transporte'],
   [/FARMACIA|OSDE|SWISS MEDICAL|GALENO|MEDIC|ODONTO|CLINICA|GIMNASIO|GYM|SPINNING|YOGA|PILATES/i, 'Salud y bienestar'],
-  [/ZARA|H&M|INDUMENT|ROPA|CALZADO|ZAPATER|PERFUMER|PELUQUER|ESTETICA|COSMET/i, 'Ropa y cuidado personal'],
+  [/ZARA|H&M|ADIDAS|NIKE|PUMA\b|INDUMENT|ROPA|CALZADO|ZAPATER|PERFUMER|PELUQUER|ESTETICA|COSMET|DERM/i, 'Ropa y cuidado personal'],
   [/FERRETER|MUEBLE|SODIMAC|EASY|ELECTRO|BAZAR|PINTURER/i, 'Hogar y electrónica'],
   [/HOTEL|HOSTEL|AIRBNB|BOOKING|AEROL|FLYBONDI|JETSMART|LATAM|TURISMO/i, 'Viajes'],
   [/UNIVERSIDAD|COLEGIO|INSTITUTO|CURSO|LIBRER/i, 'Educación'],

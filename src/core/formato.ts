@@ -36,9 +36,22 @@ export function parsearMonto(valor: string | number): number {
   return negativo ? -n : n;
 }
 
-/** dd/mm/yyyy | dd-mm-yy | yyyy-mm-dd | dd/mm (con año por defecto) -> YYYY-MM-DD */
+const MESES: Record<string, number> = {
+  ene: 1, jan: 1, feb: 2, mar: 3, abr: 4, apr: 4, may: 5, jun: 6, jul: 7,
+  ago: 8, aug: 8, sep: 9, set: 9, oct: 10, nov: 11, dic: 12, dec: 12,
+};
+
+/** dd/mm/yyyy | dd-mm-yy | yyyy-mm-dd | dd/mm (con año por defecto) | 26-Oct-26 | 19 Nov 26 -> YYYY-MM-DD */
 export function parsearFecha(valor: string, anioPorDefecto?: number): string {
   const s = valor.trim();
+  const conNombre = s.match(/^(\d{1,2})[-\s.]([A-Za-z]{3})[A-Za-z]*\.?[-\s.](\d{2,4})$/);
+  if (conNombre) {
+    const mes = MESES[conNombre[2].toLowerCase()];
+    if (!mes) throw new Error(`Fecha inválida: "${valor}"`);
+    let anio = Number(conNombre[3]);
+    if (anio < 100) anio += 2000;
+    return `${anio}-${String(mes).padStart(2, '0')}-${conNombre[1].padStart(2, '0')}`;
+  }
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
   m = s.match(/^(\d{1,2})[/\-.](\d{1,2})(?:[/\-.](\d{2,4}))?$/);

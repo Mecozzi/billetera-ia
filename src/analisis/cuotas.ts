@@ -53,7 +53,7 @@ export function analizarCuotas(movs: Movimiento[], mesActual: string) {
     if (m.moneda !== 'ARS') continue;
     for (let i = 1; i <= restantes; i++) {
       const mes = sumarMeses(ultimaVista, i);
-      if (mes <= mesActual) continue;
+      if (mes < mesActual) continue; // el mes en curso cuenta si la cuota todavía no vino en un resumen
       compromiso.set(mes, (compromiso.get(mes) ?? 0) + m.monto);
     }
   }

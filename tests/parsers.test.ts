@@ -79,9 +79,77 @@ TOTAL CONSUMOS                                   74.499,00
   it('extrae consumos, cuotas, dólares y devoluciones; ignora saldos y pagos', () => {
     const { movimientos } = parsearTextoResumen(texto, 'visa.pdf', 2026);
     expect(movimientos).toHaveLength(4);
-    expect(movimientos[0]).toMatchObject({ fecha: '2026-10-08', monto: 62500, cuotaActual: 3, cuotasTotal: 12, moneda: 'ARS' });
+    // Sin fecha de cierre en el texto, las cuotas toman la del último consumo del resumen
+    expect(movimientos[0]).toMatchObject({ fecha: '2026-11-12', monto: 62500, cuotaActual: 3, cuotasTotal: 12, moneda: 'ARS' });
     expect(movimientos[1]).toMatchObject({ descripcion: 'NETFLIX.COM', monto: 14999 });
     expect(movimientos[2]).toMatchObject({ moneda: 'USD', monto: 20 });
     expect(movimientos[3]).toMatchObject({ tipo: 'ingreso', monto: 3000 });
   });
+});
+
+describe('formatos reales de resúmenes argentinos (datos inventados, mismo formato que Provincia, ICBC y Galicia)', () => {
+  it('Visa: "Cuota 01/06", comprobantes con sufijo, consumos en USD e imputación al cierre', () => {
+    const texto = `
+CIERRE ACTUAL: 19 Nov 26
+02.11.26             SU PAGO EN PESOS                                  1.000,00-
+20.02.26  000111*    MUEBLERIA EJEMPLO            Cuota 09/09         50.000,00
+04.11.26  222333*    MERPAGO*TIENDAPRUEBA         Cuota 01/06         12.345,67
+07.11.26  444555K    MERPAGO*JUGUETERIA                               8.000,00
+23.10.26  666777K    DISNEY PLUS                                      9.999,00
+08.11.26  888999     APPLE.COM BILL  ABCD1234 USD      2,99                          2,99
+19.11.26             DB.RG 5617  30% (      1000,00 )                    300,00
+Tarjeta 0000 Total Consumos de TITULAR EJEMPLO                         18.299,00     2,99`;
+    const { movimientos, cierre } = parsearTextoResumen(texto, 'visa.pdf');
+    expect(cierre).toBe('2026-11-19');
+    expect(movimientos).toHaveLength(6);
+    expect(movimientos[0]).toMatchObject({ descripcion: 'MUEBLERIA EJEMPLO', cuotaActual: 9, cuotasTotal: 9, fecha: '2026-11-19', monto: 50000 });
+    expect(movimientos[1]).toMatchObject({ cuotaActual: 1, cuotasTotal: 6, fecha: '2026-11-19' });
+    expect(movimientos[2]).toMatchObject({ fecha: '2026-11-19', cuotasTotal: null }); // imputado al resumen
+    expect(movimientos[4]).toMatchObject({ moneda: 'USD', monto: 2.99 });
+    expect(movimientos[5]).toMatchObject({ monto: 300 });
+  });
+
+  it('"C.04/06" y cuota suelta "04/06" con comprobante después', () => {
+    const conC = parsearTextoResumen(
+      `CIERRE ACTUAL 19 Nov 26\n01.08.26  000123*  PAYU*AR*ZAPATERIA         C.04/06          10.000,00\n16.11.26  000456*  WWW.AGUAEJEMPLO.COM.AR                      20.000,00`,
+      'visa2.pdf',
+    ).movimientos;
+    expect(conC[0]).toMatchObject({ cuotaActual: 4, cuotasTotal: 6, fecha: '2026-11-19', monto: 10000 });
+    expect(conC[1]).toMatchObject({ fecha: '2026-11-19', monto: 20000 });
+
+    const suelta = parsearTextoResumen(
+      `Cierre actual 26-Nov-26\n13-08-26  *  TEATRO EJEMPLO      04/06   000001   5.000,00\n14-11-26  *  MERPAGO*TIENDA DEMO    01/03   000002   3.000,00`,
+      'visa3.pdf',
+    ).movimientos;
+    expect(suelta[0]).toMatchObject({ descripcion: 'TEATRO EJEMPLO', cuotaActual: 4, cuotasTotal: 6, fecha: '2026-11-26', monto: 5000 });
+    expect(suelta[1]).toMatchObject({ cuotaActual: 1, cuotasTotal: 3 });
+  });
+
+  it('Mastercard: fechas con el mes en letras y consumos del exterior "(USA,USD, ...)"', () => {
+    const { movimientos, cierre } = parsearTextoResumen(
+      `Estado del cuenta al:    19-Nov-26\n26-Oct-26  SERVICIO* WEB(USA,USD,      10,00)   00001        10,00\n05-Nov-26  Software*App(USA,ARS,    1500,00)   00002         1,00`,
+      'master.pdf',
+    );
+    expect(cierre).toBe('2026-11-19');
+    expect(movimientos).toEqual([
+      expect.objectContaining({ fecha: '2026-11-19', descripcion: 'SERVICIO* WEB', moneda: 'USD', monto: 10 }),
+      expect.objectContaining({ fecha: '2026-11-19', descripcion: 'Software*App', moneda: 'USD', monto: 1 }),
+    ]);
+  });
+
+  it('reconoce comercios típicos', () => {
+    expect(normalizarComercio('MOVISTAR ARENA')).toBe('Movistar Arena');
+    expect(normalizarComercio('APPLE.COM BILL ABCD1234 USD')).toBe('Apple');
+    expect(normalizarComercio('ANTHROPIC* CLAUD')).toBe('Claude');
+  });
+});
+
+describe('limpieza de nombres de comercios', () => {
+  it.each([
+    ['DERMOCOSMETICA EJEMPLO S. A.', 'Dermocosmetica Ejemplo'],
+    ['DLO*Gimnasio Demo |', 'Gimnasio Demo'],
+    ['ASEGURADORA SEG CUO123456789', 'Aseguradora Seg'],
+    ['MERPAGO*JUGUETERIA', 'Jugueteria'],
+    ['PAYU*AR*ZAPATERIA', 'Zapateria'],
+  ])('%s -> %s', (d, e) => expect(normalizarComercio(d)).toBe(e));
 });

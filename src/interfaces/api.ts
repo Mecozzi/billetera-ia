@@ -127,7 +127,7 @@ export function crearAPI(app: App, opciones: OpcionesAPI = {}) {
     const totales = totalesPorMes(listarMovimientos(app.db));
     const { serie, fuente } = await app.ctx.mercado.inflacionMensual();
     return c.json(
-      meses.map((mes) => {
+      meses.filter((mes) => totales.has(mes)).map((mes) => {
         const t = totales.get(mes) ?? { gastos: 0, ingresos: 0 };
         return { mes, gastos: t.gastos, ingresos: t.ingresos, gastosEnPesosDeHoy: ajustarPorInflacion(t.gastos, mes, fin, serie).montoAjustado, fuente };
       }),

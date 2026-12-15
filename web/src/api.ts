@@ -32,7 +32,7 @@ export interface AccionPendiente { id: string; herramienta: string; input: Recor
 export interface MesProyectado { mes: string; ingresos: number; cuotas: number; suscripcionesYServicios: number; variable: number; totalGastos: number; ahorro: number; ahorroUSD: number | null; detalleCuotas: Array<{ comercio: string; monto: number; cuota: string }> }
 export interface ProximosMeses {
   meses: MesProyectado[];
-  supuestos: { inflacionMensualPct: number; mesesDeHistoria: number };
+  supuestos: { inflacionMensualPct: number; mesesDeHistoria: number; ingresoMensualBase: number };
   alivios: Array<{ comercio: string; ultimaCuota: string; liberaPorMes: number; desde: string }>;
   mesMasPesado: string | null;
 }

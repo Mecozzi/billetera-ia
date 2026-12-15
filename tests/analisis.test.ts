@@ -33,7 +33,9 @@ describe('cuotas', () => {
     expect(r.planes.find((p) => p.comercio === 'Frávega')).toMatchObject({ cuotaActual: 5, cuotasRestantes: 7, saldoPendiente: 437_500, ultimaCuotaMes: '2027-07' });
   });
   it('proyecta el compromiso de los meses que vienen', () => {
-    expect(r.compromisoPorMes[0]).toEqual({ mes: '2027-01', total: 147_500 });
+    // Diciembre: solo falta la cuota de Aerolíneas (la de Frávega ya vino en el resumen)
+    expect(r.compromisoPorMes[0]).toEqual({ mes: '2026-12', total: 85_000 });
+    expect(r.compromisoPorMes[1]).toEqual({ mes: '2027-01', total: 147_500 });
     expect(r.compromisoPorMes.at(-1)).toEqual({ mes: '2027-07', total: 62_500 });
   });
 });

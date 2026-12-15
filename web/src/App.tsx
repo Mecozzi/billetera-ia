@@ -93,12 +93,21 @@ export function App() {
         </header>
         {aviso && <p className="aviso" onClick={() => setAviso('')}>{aviso}</p>}
 
+        {p.gastadoHastaHoy === 0 && r.mes < d.estado.hoy.slice(0, 7) ? (
+        <section className="kpis">
+          <div className="kpi"><span>Último mes cargado ({nombreMes(r.mes)})</span><strong>{pesos(r.gastosARS)}</strong><small>{r.gastosUSD ? `+ ${usd(r.gastosUSD)} en dólares` : 'sin consumos en dólares'}</small></div>
+          <div className="kpi"><span>Cuotas de {nombreMes(d.estado.hoy.slice(0, 7))}</span><strong>{pesos(d.cuotas.compromisoPorMes.find((c) => c.mes === d.estado.hoy.slice(0, 7))?.total ?? 0)}</strong><small>vienen en los próximos resúmenes</small></div>
+          <div className="kpi"><span>Cuotas de {nombreMes(d.proximos.meses[0]?.mes ?? '')}</span><strong>{pesos(d.proximos.meses[0]?.cuotas ?? 0)}</strong><small>{d.proximos.alivios.filter((a) => a.desde <= (d.proximos.meses[1]?.mes ?? '')).length} planes terminan antes de {nombreMes(d.proximos.meses[1]?.mes ?? '')}</small></div>
+          <div className="kpi"><span>Cuotas pendientes</span><strong>{pesos(d.cuotas.totalPendienteARS)}</strong><small>{d.cuotas.planes.length} compras en cuotas</small></div>
+        </section>
+        ) : (
         <section className="kpis">
           <div className="kpi"><span>Gastado en el mes</span><strong>{pesos(p.gastadoHastaHoy)}</strong><small>día {p.diaDelMes} de {p.diasDelMes}</small></div>
           <div className="kpi"><span>Proyección de cierre</span><strong>{pesos(p.proyeccionCierre)}</strong><small className={(p.vsPromedioPct ?? 0) > 10 ? 'malo' : ''}>{pct(p.vsPromedioPct)} vs promedio</small></div>
           <div className="kpi"><span>Ritmo vs. lo habitual</span><strong>{pct(p.ritmoVsHabitualPct)}</strong><small>gasto variable a esta altura del mes</small></div>
           <div className="kpi"><span>Cuotas pendientes</span><strong>{pesos(d.cuotas.totalPendienteARS)}</strong><small>{d.cuotas.planes.length} compras en cuotas</small></div>
         </section>
+        )}
 
         {d.anomalias.length > 0 && (
           <section className="tarjeta alertas">
@@ -116,12 +125,13 @@ export function App() {
           <section className="tarjeta">
             <h2>¿Gasto más o es la inflación?</h2>
             <p className="nota">Gasto mensual en pesos de cada mes vs. llevado a pesos de hoy con el IPC{d.evolucion[0]?.fuente === 'ejemplo' ? ' (IPC de ejemplo, sin conexión)' : ''}</p>
-            <LineaEvolucion datos={d.evolucion} />
+            {d.evolucion.length >= 2 ? <LineaEvolucion datos={d.evolucion} /> : <p className="vacio-tarjeta">Se arma con 2 meses o más. Cargá los resúmenes anteriores para ver la evolución.</p>}
           </section>
         </div>
 
         <section className="tarjeta">
           <h2>¿Cómo venís los próximos meses?</h2>
+          {d.proximos.supuestos.ingresoMensualBase === 0 && <p className="nota destacada">Todavía no cargaste ingresos (sueldo, honorarios): importá el CSV de tu cuenta para ver cuánto te sobra cada mes.</p>}
           <p className="nota">Estimación: cuotas exactas + suscripciones + tu gasto habitual, con {pct(d.proximos.supuestos.inflacionMensualPct, false)} de inflación mensual esperada.</p>
           <div className="grilla-flujo">
             <FlujoProximosMeses meses={d.proximos.meses} />
@@ -129,7 +139,11 @@ export function App() {
               {d.proximos.meses.map((m) => (
                 <li key={m.mes}>
                   <span>{nombreMes(m.mes)}{m.mes === d.proximos.mesMasPesado && <span className="chip">el más pesado</span>}</span>
-                  <span>{m.ahorro >= 0 ? 'te sobran' : 'te faltan'} <b className={m.ahorro < 0 ? 'malo' : ''}>{pesos(Math.abs(m.ahorro))}</b>{m.ahorroUSD !== null && ` (${usd(Math.abs(m.ahorroUSD))})`}</span>
+                  {d.proximos.supuestos.ingresoMensualBase > 0 ? (
+                    <span>{m.ahorro >= 0 ? 'te sobran' : 'te faltan'} <b className={m.ahorro < 0 ? 'malo' : ''}>{pesos(Math.abs(m.ahorro))}</b>{m.ahorroUSD !== null && ` (${usd(Math.abs(m.ahorroUSD))})`}</span>
+                  ) : (
+                    <span>gasto estimado <b>{pesos(m.totalGastos)}</b> · cuotas {pesos(m.cuotas)}</span>
+                  )}
                 </li>
               ))}
               {d.proximos.alivios.map((a) => (
@@ -146,6 +160,7 @@ export function App() {
               {aumentaronMas.map((s) => s.comercio).join(', ')} {aumentaronMas.length > 1 ? 'aumentaron' : 'aumentó'} más que la inflación del mismo período.
             </p>
           )}
+          {d.subs.length === 0 ? <p className="vacio-tarjeta">Se detectan cuando un mismo débito aparece al menos 2 meses seguidos. Cargá más resúmenes para verlas, con sus aumentos.</p> : (
           <table>
             <thead><tr><th>Servicio</th><th>Monto</th><th>Aumento</th><th>Inflación</th><th>Próximo cobro</th><th>Por año</th></tr></thead>
             <tbody>
@@ -161,6 +176,7 @@ export function App() {
               ))}
             </tbody>
           </table>
+          )}
         </section>
 
         <div className="grilla-2">
@@ -175,6 +191,7 @@ export function App() {
           </section>
           <section className="tarjeta">
             <h2>Presupuestos y metas</h2>
+            {d.presupuestos.length === 0 && d.metas.length === 0 && <p className="vacio-tarjeta">Todavía no definiste presupuestos ni metas. Pedíselo al chat, por ejemplo: "poné un presupuesto de $150.000 para ropa" o "quiero ahorrar US$ 2.000 para un viaje en marzo".</p>}
             {d.presupuestos.map((b) => (
               <div key={b.categoria} className="presupuesto">
                 <div className="fila"><span>{b.categoria}</span><span className={`estado ${b.estado}`}>{ESTADO[b.estado]}</span></div>

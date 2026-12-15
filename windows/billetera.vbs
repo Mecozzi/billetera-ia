@@ -24,7 +24,11 @@ If Not Responde() Then
   If Not fso.FolderExists(carpeta & "\logs") Then fso.CreateFolder(carpeta & "\logs")
   sh.CurrentDirectory = carpeta
   ' 0 = ventana oculta; False = no esperar a que termine
-  sh.Run "cmd /c node dist\iniciar.js >> logs\billetera.log 2>&1", 0, False
+  ' Usa el Node 22 propio de la app si esta (lo descarga el instalador); si no, el del sistema.
+  Dim nodo
+  nodo = "node"
+  If fso.FileExists(carpeta & "\.node\node.exe") Then nodo = """" & carpeta & "\.node\node.exe"""
+  sh.Run "cmd /c """ & nodo & " dist\iniciar.js >> logs\billetera.log 2>&1""", 0, False
   For i = 1 To 40
     WScript.Sleep 500
     If Responde() Then Exit For

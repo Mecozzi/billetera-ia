@@ -20,12 +20,18 @@ if (-not (Select-String -Path '.env' -Pattern '^DB_ENCRYPTION_KEY=.+' -Quiet)) {
 }
 
 Write-Host '1/3 Instalando dependencias y compilando...'
-npm install --no-audit --no-fund
+# --ignore-scripts: la base cifrada ya trae el binario para Windows; sin esto npm intenta
+# compilarla y pide Visual Studio con C++. Solo esbuild necesita su script de instalacion.
+npm install --no-audit --no-fund --ignore-scripts
 if ($LASTEXITCODE -ne 0) { throw 'Fallo npm install' }
+npm rebuild esbuild
+node -e "new (require('better-sqlite3-multiple-ciphers'))(':memory:').close()"
+if ($LASTEXITCODE -ne 0) { throw 'La base cifrada no carga en esta compu' }
 npm run build
 if ($LASTEXITCODE -ne 0) { throw 'Fallo la compilacion' }
 Push-Location web
 npm install --no-audit --no-fund
+if ($LASTEXITCODE -ne 0) { Pop-Location; throw 'Fallo npm install del dashboard' }
 npm run build
 if ($LASTEXITCODE -ne 0) { Pop-Location; throw 'Fallo la compilacion del dashboard' }
 Pop-Location

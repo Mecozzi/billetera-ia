@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, NoAutenticado, type Comparacion, type Movimiento, type Anomalia, type Cuotas, type Estado, type Meta, type Presupuesto, type Proyeccion, type ProximosMeses, type PuntoEvolucion, type Resumen, type Suscripcion } from './api';
-import { BarrasCategorias, ColumnasCuotas, FlujoProximosMeses, LineaEvolucion } from './Graficos';
+import { BarrasCategorias, ColumnasCuotas, FlujoProximosMeses, LineaEvolucion, ReglaDelMes } from './Graficos';
 import { Chat } from './Chat';
-import { fechaCorta, nombreMes, pct, pesos, usd } from './formato';
+import { fechaCorta, mesConAnio, mesLargo, nombreMes, pct, pesos, usd } from './formato';
 
 interface Datos {
   meses: string[]; movimientos: Movimiento[]; comparacion: Comparacion | null;
@@ -10,7 +10,7 @@ interface Datos {
   proyeccion: Proyeccion; proximos: ProximosMeses; presupuestos: Presupuesto[]; metas: Meta[]; evolucion: PuntoEvolucion[];
 }
 
-const ICONO: Record<Anomalia['tipo'], string> = { gasto_inusual: '💥', posible_duplicado: '⚠️', categoria_disparada: '📈' };
+const TIPO: Record<Anomalia['tipo'], string> = { gasto_inusual: 'Gasto fuera de lo común', posible_duplicado: 'Posible duplicado', categoria_disparada: 'Categoría en alza' };
 const ESTADO: Record<Presupuesto['estado'], string> = { excedido: 'Excedido', vas_rapido: 'Vas rápido', en_linea: 'En línea' };
 
 export function App() {
@@ -21,6 +21,7 @@ export function App() {
 
   const [mesElegido, setMesElegido] = useState<string | null>(null);
   const [compararCon, setCompararCon] = useState<string>('');
+  const [verTodasAlertas, setVerTodasAlertas] = useState(false);
 
   const cargar = useCallback(async () => {
     try {
@@ -71,70 +72,83 @@ export function App() {
   if (!d.estado.cantidad)
     return (
       <main className="vacio">
-        <h1>Billetera IA</h1>
+        <h1 className="marca">Billetera</h1>
         <p>Todavía no hay movimientos. Subí el CSV de tu banco o el PDF del resumen de la tarjeta, o corré <code>npm run seed</code>.</p>
         <label className="boton">Importar archivo<input type="file" accept=".csv,.pdf,.txt" hidden onChange={(e) => importar(e.target.files?.[0])} /></label>
       </main>
     );
 
   const { resumen: r, proyeccion: p } = d;
+  const esMesEnCurso = r.mes === d.estado.hoy.slice(0, 7) && p.gastadoHastaHoy > 0;
+  const alertas = verTodasAlertas ? d.anomalias : d.anomalias.slice(0, 3);
   const aumentaronMas = d.subs.filter((s) => s.inflacionMismoPeriodoPct !== null && s.aumentoDesdeInicioPct > s.inflacionMismoPeriodoPct + 2);
 
   return (
     <div className="layout">
       <main>
-        <header className="cabecera">
-          <div>
-            <h1>💸 Billetera IA</h1>
-            <p className="sub">{d.estado.cantidad} movimientos · hoy {fechaCorta(d.estado.hoy)}</p>
-            <div className="filtros">
-              <label>Mes
-                <select value={r.mes} onChange={(e) => setMesElegido(e.target.value)}>
-                  {d.meses.map((m) => <option key={m} value={m}>{nombreMes(m)}</option>)}
-                </select>
-              </label>
-              <label>Comparar con
-                <select value={compararCon} onChange={(e) => setCompararCon(e.target.value)}>
-                  <option value="">— nada —</option>
-                  {d.meses.filter((m) => m !== r.mes).map((m) => <option key={m} value={m}>{nombreMes(m)}</option>)}
-                </select>
-              </label>
+        <header className="portada">
+          <div className="barra-superior">
+            <span className="marca">Billetera</span>
+            <div className="acciones">
+              <label className="boton">Importar resumen<input type="file" accept=".csv,.pdf,.txt" hidden onChange={(e) => importar(e.target.files?.[0])} /></label>
+              <details className="menu">
+                <summary>Mi cuenta</summary>
+                <div>
+                  <a href="/api/exportar">Exportar mis datos</a>
+                  <button onClick={borrarTodo}>Borrar todos mis datos</button>
+                  <button onClick={salir}>Cerrar sesión</button>
+                </div>
+              </details>
             </div>
           </div>
-          <div className="acciones">
-            <label className="boton">Importar CSV / PDF<input type="file" accept=".csv,.pdf,.txt" hidden onChange={(e) => importar(e.target.files?.[0])} /></label>
-            <details className="menu">
-              <summary aria-label="Privacidad y cuenta">🔒</summary>
-              <div>
-                <a href="/api/exportar">Exportar mis datos</a>
-                <button onClick={borrarTodo}>Borrar todos mis datos</button>
-                <button onClick={salir}>Cerrar sesión</button>
-              </div>
-            </details>
+
+          <div className="titulo-mes">
+            <label className="selector-mes">
+              <span className="oculto">Mes</span>
+              <select value={r.mes} onChange={(e) => setMesElegido(e.target.value)}>
+                {d.meses.map((m) => <option key={m} value={m}>{mesConAnio(m)}</option>)}
+              </select>
+            </label>
+            <label className="comparar">Comparar con
+              <select value={compararCon} onChange={(e) => setCompararCon(e.target.value)}>
+                <option value="">Ningún mes</option>
+                {d.meses.filter((m) => m !== r.mes).map((m) => <option key={m} value={m}>{mesConAnio(m)}</option>)}
+              </select>
+            </label>
           </div>
+
+          {esMesEnCurso ? (
+            <>
+              <p className="frase">
+                Llevás <b>{pesos(p.gastadoHastaHoy)}</b> al día {p.diaDelMes}. A este ritmo cerrás {mesLargo(r.mes)} en <b>{pesos(p.proyeccionCierre)}</b>
+                {p.vsPromedioPct !== null && <>, <span className={p.vsPromedioPct > 10 ? 'malo' : ''}>{Math.abs(Math.round(p.vsPromedioPct))}% {p.vsPromedioPct >= 0 ? 'más' : 'menos'} que tu promedio</span></>}.
+              </p>
+              <ReglaDelMes gastado={p.gastadoHastaHoy} cierre={p.proyeccionCierre} promedio={p.promedioUltimos3Meses} />
+            </>
+          ) : (
+            <p className="frase">
+              En {mesLargo(r.mes)} gastaste <b>{pesos(r.gastosARS)}</b>{r.gastosUSD ? <> y <b>{usd(r.gastosUSD)}</b></> : null}.
+            </p>
+          )}
+
+          <dl className="datos">
+            {esMesEnCurso && <div><dt>Gasto variable vs. lo habitual</dt><dd>{pct(p.ritmoVsHabitualPct)}</dd></div>}
+            {!esMesEnCurso && <div><dt>Cuotas de {mesLargo(d.estado.hoy.slice(0, 7))}</dt><dd>{pesos(d.cuotas.compromisoPorMes.find((c) => c.mes === d.estado.hoy.slice(0, 7))?.total ?? 0)}</dd></div>}
+            <div><dt>Cuotas pendientes</dt><dd>{pesos(d.cuotas.totalPendienteARS)}</dd><small>{d.cuotas.planes.length} compras</small></div>
+            <div><dt>Movimientos de {mesLargo(r.mes)}</dt><dd>{d.movimientos.length}</dd><small>{d.estado.cantidad} en total</small></div>
+          </dl>
         </header>
         {aviso && <p className="aviso" onClick={() => setAviso('')}>{aviso}</p>}
-
-        {p.gastadoHastaHoy === 0 && r.mes < d.estado.hoy.slice(0, 7) ? (
-        <section className="kpis">
-          <div className="kpi"><span>Último mes cargado ({nombreMes(r.mes)})</span><strong>{pesos(r.gastosARS)}</strong><small>{r.gastosUSD ? `+ ${usd(r.gastosUSD)} en dólares` : 'sin consumos en dólares'}</small></div>
-          <div className="kpi"><span>Cuotas de {nombreMes(d.estado.hoy.slice(0, 7))}</span><strong>{pesos(d.cuotas.compromisoPorMes.find((c) => c.mes === d.estado.hoy.slice(0, 7))?.total ?? 0)}</strong><small>vienen en los próximos resúmenes</small></div>
-          <div className="kpi"><span>Cuotas de {nombreMes(d.proximos.meses[0]?.mes ?? '')}</span><strong>{pesos(d.proximos.meses[0]?.cuotas ?? 0)}</strong><small>{d.proximos.alivios.filter((a) => a.desde <= (d.proximos.meses[1]?.mes ?? '')).length} planes terminan antes de {nombreMes(d.proximos.meses[1]?.mes ?? '')}</small></div>
-          <div className="kpi"><span>Cuotas pendientes</span><strong>{pesos(d.cuotas.totalPendienteARS)}</strong><small>{d.cuotas.planes.length} compras en cuotas</small></div>
-        </section>
-        ) : (
-        <section className="kpis">
-          <div className="kpi"><span>Gastado en el mes</span><strong>{pesos(p.gastadoHastaHoy)}</strong><small>día {p.diaDelMes} de {p.diasDelMes}</small></div>
-          <div className="kpi"><span>Proyección de cierre</span><strong>{pesos(p.proyeccionCierre)}</strong><small className={(p.vsPromedioPct ?? 0) > 10 ? 'malo' : ''}>{pct(p.vsPromedioPct)} vs promedio</small></div>
-          <div className="kpi"><span>Ritmo vs. lo habitual</span><strong>{pct(p.ritmoVsHabitualPct)}</strong><small>gasto variable a esta altura del mes</small></div>
-          <div className="kpi"><span>Cuotas pendientes</span><strong>{pesos(d.cuotas.totalPendienteARS)}</strong><small>{d.cuotas.planes.length} compras en cuotas</small></div>
-        </section>
-        )}
 
         {d.anomalias.length > 0 && (
           <section className="tarjeta alertas">
             <h2>Para revisar</h2>
-            <ul>{d.anomalias.map((a, i) => <li key={i}><span aria-hidden>{ICONO[a.tipo]}</span>{a.detalle}</li>)}</ul>
+            <ul>{alertas.map((a, i) => <li key={i} className={a.tipo}><span className="tipo">{TIPO[a.tipo]}</span>{a.detalle}</li>)}</ul>
+            {d.anomalias.length > 3 && (
+              <button className="enlace" onClick={() => setVerTodasAlertas((v) => !v)}>
+                {verTodasAlertas ? 'Ver menos' : `Ver las ${d.anomalias.length - 3} restantes`}
+              </button>
+            )}
           </section>
         )}
 
@@ -191,14 +205,14 @@ export function App() {
                 </li>
               ))}
               {d.proximos.alivios.map((a) => (
-                <li key={a.comercio} className="alivio"><span>🎉 Desde {nombreMes(a.desde)}</span><span>terminás {a.comercio}: se liberan {pesos(a.liberaPorMes)}/mes</span></li>
+                <li key={a.comercio} className="alivio"><span>Desde {nombreMes(a.desde)} terminás {a.comercio}</span><span>+{pesos(a.liberaPorMes)}/mes libres</span></li>
               ))}
             </ul>
           </div>
         </section>
 
         <section className="tarjeta">
-          <h2>Movimientos de {nombreMes(r.mes)}</h2>
+          <h2>Movimientos de {mesLargo(r.mes)}</h2>
           <details>
             <summary className="nota">Ver los {d.movimientos.length} movimientos</summary>
             <table>
@@ -264,7 +278,7 @@ export function App() {
             ))}
             {d.metas.map((m) => (
               <div key={m.meta} className="presupuesto meta">
-                <div className="fila"><span>🎯 {m.meta}</span><span className={`estado ${m.llega ? 'en_linea' : 'excedido'}`}>{m.llega ? 'Llegás' : 'No llegás'}</span></div>
+                <div className="fila"><span>{m.meta}</span><span className={`estado ${m.llega ? 'en_linea' : 'excedido'}`}>{m.llega ? 'Llegás' : 'No llegás'}</span></div>
                 <div className="progreso"><span className="en_linea" style={{ width: `${(m.ahorradoUsd / m.objetivoUsd) * 100}%` }} /></div>
                 <small>{usd(m.ahorradoUsd)} de {usd(m.objetivoUsd)} · necesitás {usd(m.ahorroNecesarioPorMesUsd)}/mes y venís ahorrando {usd(m.ahorroPromedioRealPorMesUsd)}</small>
               </div>
@@ -292,7 +306,7 @@ function Login({ onOk }: { onOk: () => void }) {
   return (
     <main className="vacio">
       <form className="login" onSubmit={entrar}>
-        <h1>💸 Billetera IA</h1>
+        <h1 className="marca">Billetera</h1>
         <p className="sub">Tus datos están cifrados. Ingresá tu contraseña.</p>
         <input type="password" autoComplete="current-password" value={clave} onChange={(e) => setClave(e.target.value)} placeholder="Contraseña" autoFocus />
         <button className="boton">Entrar</button>

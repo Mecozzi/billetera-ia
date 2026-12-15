@@ -50,12 +50,12 @@ export function Chat({ disponible, onCambio }: { disponible: boolean; onCambio: 
     <aside className="chat">
       <header>
         <h2>Preguntale a tu billetera</h2>
-        <p>Un agente con Claude que consulta tus datos con 19 herramientas.</p>
+        <p>Responde con tus propios movimientos, cuotas e inflación.</p>
       </header>
       <div className="chat-mensajes">
         {mensajes.length === 0 && (
           <div className="sugerencias">
-            {!disponible && <p className="aviso">Configurá <code>ANTHROPIC_API_KEY</code> en el servidor para activar el chat.</p>}
+            {!disponible && <p className="aviso">El chat se activa cuando agregás tu clave de Anthropic en el archivo <code>.env</code> (<code>ANTHROPIC_API_KEY</code>) y reiniciás la app.</p>}
             {SUGERENCIAS.map((s) => (
               <button key={s} disabled={!disponible} onClick={() => enviar(s)}>{s}</button>
             ))}
@@ -73,7 +73,7 @@ export function Chat({ disponible, onCambio }: { disponible: boolean; onCambio: 
             <p>{m.texto}</p>
             {m.pendientes?.map((p) => (
               <div key={p.id} className="confirmacion">
-                <span>🔒 {NOMBRE[p.herramienta] ?? p.herramienta}: {Object.values(p.input).join(' · ')}</span>
+                <span>{NOMBRE[p.herramienta] ?? p.herramienta}: {Object.values(p.input).join(' · ')}</span>
                 {p.estado ? (
                   <em>{p.estado === 'hecho' ? 'Hecho ✓' : p.estado === 'cancelado' ? 'Cancelado' : 'No se pudo (¿venció?)'}</em>
                 ) : (

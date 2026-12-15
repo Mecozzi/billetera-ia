@@ -8,3 +8,6 @@ export const pct = (n: number | null | undefined, signo = true) =>
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 export const nombreMes = (mes: string) => `${MESES[Number(mes.slice(5, 7)) - 1]} ${mes.slice(2, 4)}`;
 export const fechaCorta = (f: string) => `${Number(f.slice(8, 10))} ${MESES[Number(f.slice(5, 7)) - 1]}`;
+const MESES_LARGOS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+export const mesLargo = (mes: string) => MESES_LARGOS[Number(mes.slice(5, 7)) - 1];
+export const mesConAnio = (mes: string) => `${mesLargo(mes)[0].toUpperCase()}${mesLargo(mes).slice(1)} ${mes.slice(0, 4)}`;

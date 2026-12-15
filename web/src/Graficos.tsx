@@ -105,7 +105,7 @@ export function FlujoProximosMeses({ meses }: { meses: MesProyectado[] }) {
         {meses.map((m) => (
           <div key={m.mes} className="flujo-mes">
             <div className="flujo-columna" title={`${nombreMes(m.mes)}\nIngresos esperados ${pesos(m.ingresos)}\nCuotas ${pesos(m.cuotas)}\nSuscripciones y servicios ${pesos(m.suscripcionesYServicios)}\nVariable ${pesos(m.variable)}\nAhorro ${pesos(m.ahorro)}`}>
-              <span className="flujo-ingreso" style={{ bottom: `${(m.ingresos / max) * 100}%` }} />
+              {m.ingresos > 0 && <span className="flujo-ingreso" style={{ bottom: `${(m.ingresos / max) * 100}%` }} />}
               <span className="flujo-pila" style={{ height: `${(m.totalGastos / max) * 100}%` }}>
                 {[...COMPONENTES].reverse().map((c) => (
                   <span key={c.clave} className={`flujo-seg ${c.clase}`} style={{ flexGrow: m[c.clave] }} />
@@ -119,8 +119,31 @@ export function FlujoProximosMeses({ meses }: { meses: MesProyectado[] }) {
       </div>
       <div className="leyenda">
         {COMPONENTES.map((c) => <span key={c.clave}><i className={`dot ${c.clase}`} />{c.nombre}</span>)}
-        <span><i className="linea-ingreso" />Ingreso esperado</span>
+        {meses.some((m) => m.ingresos > 0) && <span><i className="linea-ingreso" />Ingreso esperado</span>}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Regla del mes: una sola escala en pesos. Lo gastado hasta hoy (lleno), lo que falta según el ritmo
+ * (rayado) y una marca con el promedio de los últimos meses como referencia.
+ */
+export function ReglaDelMes({ gastado, cierre, promedio }: { gastado: number; cierre: number; promedio: number }) {
+  const max = Math.max(cierre, promedio, gastado, 1) * 1.08;
+  const x = (v: number) => `${(v / max) * 100}%`;
+  return (
+    <div className="regla" role="img" aria-label={`Gastado ${pesos(gastado)}, cierre estimado ${pesos(cierre)}, promedio ${pesos(promedio)}`}>
+      <div className="regla-pista">
+        <span className="regla-gastado" style={{ width: x(gastado) }} />
+        {cierre > gastado && <span className="regla-falta" style={{ left: x(gastado), width: `calc(${x(cierre - gastado)} - 2px)` }} />}
+        {promedio > 0 && <span className="regla-promedio" style={{ left: x(promedio) }} />}
+      </div>
+      <div className="regla-etiquetas">
+        <span style={{ left: x(gastado) }} className="fin">hoy <b>{compacto(gastado)}</b></span>
+        {cierre > gastado && <span style={{ left: x(cierre) }} className="fin">cierre estimado <b>{compacto(cierre)}</b></span>}
+      </div>
+      {promedio > 0 && <span className="regla-promedio-txt" style={{ left: x(promedio) }}>tu promedio {compacto(promedio)}</span>}
     </div>
   );
 }

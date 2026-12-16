@@ -259,3 +259,70 @@ details summary { cursor: pointer; }
   .datos > div { border-right: 0; margin-right: 0; padding-right: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+/* ---------- Vista simple: para cualquiera, sin leer gráficos ---------- */
+.boton-sec { background: var(--superficie); color: var(--texto); border: 1px solid var(--borde); border-radius: 10px; padding: 8px 13px; font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; }
+.boton-sec:hover { background: var(--hundido); }
+.flecha { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--borde); background: var(--superficie); color: var(--texto); display: grid; place-items: center; cursor: pointer; align-self: center; flex-shrink: 0; }
+.flecha:hover:not(:disabled) { background: var(--marca-suave); }
+.flecha:disabled { opacity: 0.3; cursor: default; }
+.titulo-mes { align-items: center; gap: 12px; }
+
+.simple { display: flex; flex-direction: column; gap: 22px; max-width: 820px; font-size: 1.06rem; }
+.simple h2 { font-size: 1.35rem; margin-bottom: 12px; }
+.bloque { background: var(--superficie); border-radius: 18px; padding: 22px 24px; box-shadow: 0 1px 0 var(--borde); }
+.ayuda { color: var(--texto-2); font-size: 0.95rem; margin: -6px 0 12px; }
+.ayuda.centro { text-align: center; margin: 0; }
+.grande { font-size: 1.15rem; margin: 0 0 12px; }
+.mas { margin-top: 14px; width: 100%; padding: 12px; border-radius: 12px; border: 1px dashed var(--borde); background: transparent; color: var(--marca); font: inherit; font-weight: 650; cursor: pointer; }
+.mas:hover { background: var(--hundido); }
+
+.semaforo { display: flex; gap: 18px; align-items: flex-start; border-radius: 20px; padding: 24px 26px; background: var(--superficie); border: 2px solid var(--borde); }
+.semaforo .luz { font-size: 2.6rem; line-height: 1; }
+.semaforo h2 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.02em; }
+.semaforo p { margin: 0; font-size: 1.12rem; line-height: 1.5; }
+.semaforo.rojo { background: var(--critico-suave); border-color: color-mix(in srgb, var(--critico) 45%, transparent); }
+.semaforo.amarillo { background: color-mix(in srgb, var(--ambar) 14%, var(--superficie)); border-color: color-mix(in srgb, var(--ambar) 45%, transparent); }
+.semaforo.verde { background: var(--marca-suave); border-color: color-mix(in srgb, var(--marca) 45%, transparent); }
+.bateria { margin-top: 16px; }
+.bateria-barra { height: 16px; border-radius: 8px; background: color-mix(in srgb, var(--texto) 10%, transparent); overflow: hidden; }
+.bateria-barra span { display: block; height: 100%; border-radius: 8px; background: var(--texto); }
+.semaforo.rojo .bateria-barra span { background: var(--critico); }
+.semaforo.verde .bateria-barra span { background: var(--marca); }
+.bateria small { display: block; margin-top: 6px; font-size: 0.95rem; color: var(--texto-2); }
+
+.categorias, .movs, .cuotas-lista, .avisos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.categorias li {
+  display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px;
+  background: linear-gradient(to right, var(--marca-suave) var(--lleno), var(--hundido) var(--lleno));
+}
+.icono { font-size: 1.7rem; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: var(--superficie); flex-shrink: 0; }
+.icono.chico { font-size: 1.3rem; width: 40px; height: 40px; border-radius: 12px; background: var(--hundido); }
+.cat-texto { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.cat-texto strong { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-texto small, .cuota-nombre small { color: var(--texto-2); font-size: 0.9rem; }
+.cat-monto { font-weight: 700; font-size: 1.12rem; font-variant-numeric: tabular-nums; text-align: right; display: flex; flex-direction: column; }
+.cat-monto small { font-weight: 400; font-size: 0.82rem; color: var(--texto-2); }
+
+.buena-noticia { background: var(--marca-suave); border-radius: 14px; padding: 14px 16px; margin: 0 0 14px; font-size: 1.05rem; }
+.cuotas-lista li, .movs li { display: flex; align-items: center; gap: 14px; padding: 10px 2px; border-bottom: 1px solid var(--grilla); }
+.cuotas-lista li:last-child, .movs li:last-child { border-bottom: 0; }
+.cuota-nombre { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.puntitos { display: flex; gap: 4px; flex-wrap: wrap; max-width: 130px; }
+.puntitos i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ambar); }
+.puntitos i.pagada { background: var(--ambar); }
+.avisos li { display: flex; gap: 12px; align-items: flex-start; background: var(--hundido); border-radius: 14px; padding: 14px 16px; line-height: 1.45; }
+.avisos li span { font-size: 1.3rem; line-height: 1.2; }
+
+@media (max-width: 640px) {
+  .semaforo { flex-direction: column; gap: 10px; padding: 20px; }
+  .semaforo h2 { font-size: 1.35rem; }
+  .bloque { padding: 18px 16px; }
+  .puntitos { display: none; }
+  .acciones .boton-sec { display: none; }
+  .titulo-mes { flex-wrap: nowrap; gap: 6px; }
+  .selector-mes select { font-size: 1.9rem; padding-right: 26px; }
+  .flecha { width: 36px; height: 36px; }
+  .cat-texto strong { white-space: normal; }
+  .simple { font-size: 1rem; }
+}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, NoAutenticado, type Comparacion, type Movimiento, type Anomalia, type Cuotas, type Estado, type Meta, type Presupuesto, type Proyeccion, type ProximosMeses, type PuntoEvolucion, type Resumen, type Suscripcion } from './api';
 import { BarrasCategorias, ColumnasCuotas, FlujoProximosMeses, LineaEvolucion, ReglaDelMes } from './Graficos';
 import { Chat } from './Chat';
+import { VistaSimple } from './Simple';
 import { fechaCorta, mesConAnio, mesLargo, nombreMes, pct, pesos, usd } from './formato';
 
 interface Datos {
@@ -22,6 +23,13 @@ export function App() {
   const [mesElegido, setMesElegido] = useState<string | null>(null);
   const [compararCon, setCompararCon] = useState<string>('');
   const [verTodasAlertas, setVerTodasAlertas] = useState(false);
+  const [vista, setVista] = useState<'simple' | 'detalle'>(() => {
+    try { return localStorage.getItem('vista') === 'detalle' ? 'detalle' : 'simple'; } catch { return 'simple'; }
+  });
+  function cambiarVista(v: 'simple' | 'detalle') {
+    setVista(v);
+    try { localStorage.setItem('vista', v); } catch { /* sin almacenamiento: no pasa nada */ }
+  }
 
   const cargar = useCallback(async () => {
     try {
@@ -80,6 +88,7 @@ export function App() {
 
   const { resumen: r, proyeccion: p } = d;
   const esMesEnCurso = r.mes === d.estado.hoy.slice(0, 7) && p.gastadoHastaHoy > 0;
+  const idxMes = d.meses.indexOf(r.mes);
   const alertas = verTodasAlertas ? d.anomalias : d.anomalias.slice(0, 3);
   const aumentaronMas = d.subs.filter((s) => s.inflacionMismoPeriodoPct !== null && s.aumentoDesdeInicioPct > s.inflacionMismoPeriodoPct + 2);
 
@@ -90,7 +99,10 @@ export function App() {
           <div className="barra-superior">
             <span className="marca">Billetera</span>
             <div className="acciones">
-              <label className="boton">Importar resumen<input type="file" accept=".csv,.pdf,.txt" hidden onChange={(e) => importar(e.target.files?.[0])} /></label>
+              <button className="boton-sec" onClick={() => cambiarVista(vista === 'simple' ? 'detalle' : 'simple')}>
+                {vista === 'simple' ? 'Ver más detalle' : 'Volver a la vista simple'}
+              </button>
+              <label className="boton">Subir resumen<input type="file" accept=".csv,.pdf,.txt" hidden onChange={(e) => importar(e.target.files?.[0])} /></label>
               <details className="menu">
                 <summary>Mi cuenta</summary>
                 <div>
@@ -103,21 +115,23 @@ export function App() {
           </div>
 
           <div className="titulo-mes">
+            <button className="flecha" aria-label="Mes anterior" disabled={idxMes >= d.meses.length - 1} onClick={() => setMesElegido(d.meses[idxMes + 1])}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
             <label className="selector-mes">
               <span className="oculto">Mes</span>
               <select value={r.mes} onChange={(e) => setMesElegido(e.target.value)}>
                 {d.meses.map((m) => <option key={m} value={m}>{mesConAnio(m)}</option>)}
               </select>
             </label>
-            <label className="comparar">Comparar con
+            <button className="flecha" aria-label="Mes siguiente" disabled={idxMes <= 0} onClick={() => setMesElegido(d.meses[idxMes - 1])}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
+            {vista === 'detalle' && <label className="comparar">Comparar con
               <select value={compararCon} onChange={(e) => setCompararCon(e.target.value)}>
                 <option value="">Ningún mes</option>
                 {d.meses.filter((m) => m !== r.mes).map((m) => <option key={m} value={m}>{mesConAnio(m)}</option>)}
               </select>
-            </label>
+            </label>}
           </div>
 
-          {esMesEnCurso ? (
+          {vista === 'detalle' && (esMesEnCurso ? (
             <>
               <p className="frase">
                 Llevás <b>{pesos(p.gastadoHastaHoy)}</b> al día {p.diaDelMes}. A este ritmo cerrás {mesLargo(r.mes)} en <b>{pesos(p.proyeccionCierre)}</b>
@@ -129,16 +143,21 @@ export function App() {
             <p className="frase">
               En {mesLargo(r.mes)} gastaste <b>{pesos(r.gastosARS)}</b>{r.gastosUSD ? <> y <b>{usd(r.gastosUSD)}</b></> : null}.
             </p>
-          )}
+          ))}
 
-          <dl className="datos">
+          {vista === 'detalle' && <dl className="datos">
             {esMesEnCurso && <div><dt>Gasto variable vs. lo habitual</dt><dd>{pct(p.ritmoVsHabitualPct)}</dd></div>}
             {!esMesEnCurso && <div><dt>Cuotas de {mesLargo(d.estado.hoy.slice(0, 7))}</dt><dd>{pesos(d.cuotas.compromisoPorMes.find((c) => c.mes === d.estado.hoy.slice(0, 7))?.total ?? 0)}</dd></div>}
             <div><dt>Cuotas pendientes</dt><dd>{pesos(d.cuotas.totalPendienteARS)}</dd><small>{d.cuotas.planes.length} compras</small></div>
             <div><dt>Movimientos de {mesLargo(r.mes)}</dt><dd>{d.movimientos.length}</dd><small>{d.estado.cantidad} en total</small></div>
-          </dl>
+          </dl>}
         </header>
         {aviso && <p className="aviso" onClick={() => setAviso('')}>{aviso}</p>}
+
+        {vista === 'simple' ? (
+          <VistaSimple resumen={r} proyeccion={p} esMesEnCurso={esMesEnCurso} cuotas={d.cuotas} proximos={d.proximos}
+            anomalias={d.anomalias} movimientos={d.movimientos} hoy={d.estado.hoy} />
+        ) : (<>
 
         {d.anomalias.length > 0 && (
           <section className="tarjeta alertas">
@@ -285,6 +304,7 @@ export function App() {
             ))}
           </section>
         </div>
+        </>)}
       </main>
       <Chat disponible={d.estado.chatDisponible} onCambio={cargar} />
     </div>

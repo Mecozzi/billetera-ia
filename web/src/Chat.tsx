@@ -2,10 +2,10 @@ import { useRef, useState } from 'react';
 import { api, type AccionPendiente, type RespuestaChat } from './api';
 
 const SUGERENCIAS = [
-  '¿Qué suscripciones me aumentaron más que la inflación?',
-  '¿Cuánto gasté en delivery este mes en dólares?',
-  '¿Gasto más en el súper que en julio o es inflación?',
-  '¿Llego con la plata para el viaje?',
+  '¿En qué estoy gastando de más?',
+  '¿Cuánto gasté en el súper este mes?',
+  '¿Cuánto me queda de cuotas?',
+  '¿Cómo puedo ahorrar un poco más?',
 ];
 
 interface Mensaje { de: 'yo' | 'ia'; texto: string; pasos?: RespuestaChat['pasos']; pendientes?: Array<AccionPendiente & { estado?: 'hecho' | 'cancelado' | 'error' }> }
@@ -49,8 +49,8 @@ export function Chat({ disponible, onCambio }: { disponible: boolean; onCambio: 
   return (
     <aside className="chat">
       <header>
-        <h2>Preguntale a tu billetera</h2>
-        <p>Responde con tus propios movimientos, cuotas e inflación.</p>
+        <h2>¿Tenés alguna duda?</h2>
+        <p>Preguntame lo que quieras sobre tu plata, con tus palabras.</p>
       </header>
       <div className="chat-mensajes">
         {mensajes.length === 0 && (

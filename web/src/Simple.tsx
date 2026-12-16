@@ -22,6 +22,26 @@ export const ICONO: Record<string, string> = {
 };
 const icono = (c: string) => ICONO[c] ?? '📦';
 
+/** Un color suave por categoría (acompaña al ícono y al nombre; nunca es la única pista). */
+const COLOR: Record<string, string> = {
+  Supermercado: '#3f8f5f',
+  'Delivery y restaurantes': '#d9772b',
+  Transporte: '#3d7fc4',
+  'Servicios del hogar': '#d4a017',
+  Suscripciones: '#8a5cc7',
+  'Salud y bienestar': '#d0577b',
+  'Ropa y cuidado personal': '#c45c9e',
+  'Hogar y electrónica': '#2f8f9d',
+  Viajes: '#4a8fd6',
+  Educación: '#6a6fd1',
+  Entretenimiento: '#c2493d',
+  'Impuestos y comisiones': '#7d8580',
+  Transferencias: '#7d8580',
+  Ingresos: '#2e7d46',
+  Otros: '#8c7a5b',
+};
+const color = (c: string) => ({ '--c': COLOR[c] ?? '#8c7a5b' }) as React.CSSProperties;
+
 /** Redondea a un número fácil de leer: 1.901.732 → 1.900.000. */
 const redondo = (n: number) => {
   const paso = n >= 1_000_000 ? 50_000 : n >= 100_000 ? 10_000 : 1_000;
@@ -61,7 +81,7 @@ export function VistaSimple({ resumen: r, proyeccion: p, esMesEnCurso, cuotas, p
           {(todasCategorias ? categorias : categorias.slice(0, 5)).map((c) => {
             const de100 = Math.round((c.total / totalCat) * 100);
             return (
-              <li key={c.categoria} style={{ '--lleno': `${Math.max(de100, 2)}%` } as React.CSSProperties}>
+              <li key={c.categoria} style={{ ...color(c.categoria), '--lleno': `${Math.max(de100, 2)}%` } as React.CSSProperties}>
                 <span className="icono" aria-hidden>{icono(c.categoria)}</span>
                 <span className="cat-texto">
                   <strong>{c.categoria}</strong>
@@ -95,6 +115,7 @@ export function VistaSimple({ resumen: r, proyeccion: p, esMesEnCurso, cuotas, p
               const faltan = c.cuotasTotal - c.cuotaActual;
               return (
                 <li key={c.comercio}>
+                  <span className="icono chico tarjeta-ico" aria-hidden>💳</span>
                   <span className="cuota-nombre"><strong>{c.comercio}</strong><small>{faltan === 0 ? 'Es la última cuota' : `Te ${faltan === 1 ? 'queda 1 cuota' : `quedan ${faltan} cuotas`}`}</small></span>
                   <span className="puntitos" aria-label={`Cuota ${c.cuotaActual} de ${c.cuotasTotal}`}>
                     {Array.from({ length: c.cuotasTotal }, (_, i) => <i key={i} className={i < c.cuotaActual ? 'pagada' : ''} />)}
@@ -121,15 +142,22 @@ export function VistaSimple({ resumen: r, proyeccion: p, esMesEnCurso, cuotas, p
 
       <section className="bloque">
         <h2>Tus gastos de {mesLargo(r.mes)}</h2>
-        <ul className="movs">
-          {(todosMovs ? gastos : gastos.slice(0, 8)).map((m) => (
-            <li key={m.id}>
-              <span className="icono chico" aria-hidden>{icono(m.categoria)}</span>
-              <span className="cat-texto"><strong>{m.comercio}</strong><small>{fechaCorta(m.fecha)}{m.cuotasTotal ? ` · cuota ${m.cuotaActual} de ${m.cuotasTotal}` : ''}</small></span>
-              <span className="cat-monto">{m.moneda === 'USD' ? usd(m.monto) : pesos(m.monto)}</span>
-            </li>
+        <div className="movs-dias">
+          {agruparPorDia(todosMovs ? gastos : gastos.slice(0, 8), hoy).map(([dia, lista]) => (
+            <div key={dia} className="dia">
+              <h3>{dia}</h3>
+              <ul className="movs">
+                {lista.map((m) => (
+                  <li key={m.id}>
+                    <span className="icono chico" style={color(m.categoria)} aria-hidden>{icono(m.categoria)}</span>
+                    <span className="cat-texto"><strong>{m.comercio}</strong><small>{m.categoria}{m.cuotasTotal ? ` · cuota ${m.cuotaActual} de ${m.cuotasTotal}` : ''}</small></span>
+                    <span className="cat-monto">{m.moneda === 'USD' ? usd(m.monto) : pesos(m.monto)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </ul>
+        </div>
         {gastos.length > 8 && (
           <button className="mas" onClick={() => setTodosMovs((v) => !v)}>{todosMovs ? 'Mostrar menos' : `Ver los ${gastos.length} gastos`}</button>
         )}
@@ -139,51 +167,71 @@ export function VistaSimple({ resumen: r, proyeccion: p, esMesEnCurso, cuotas, p
   );
 }
 
+function agruparPorDia(movs: Movimiento[], hoy: string): Array<[string, Movimiento[]]> {
+  const ayer = new Date(`${hoy}T12:00:00`);
+  ayer.setDate(ayer.getDate() - 1);
+  const fAyer = ayer.toISOString().slice(0, 10);
+  const grupos = new Map<string, Movimiento[]>();
+  for (const m of movs) {
+    const titulo = m.fecha === hoy ? 'Hoy' : m.fecha === fAyer ? 'Ayer' : fechaLarga(m.fecha);
+    grupos.set(titulo, [...(grupos.get(titulo) ?? []), m]);
+  }
+  return [...grupos];
+}
+
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const fechaLarga = (f: string) => {
+  const d = new Date(`${f}T12:00:00`);
+  return `${DIAS[d.getDay()][0].toUpperCase()}${DIAS[d.getDay()].slice(1)} ${d.getDate()} de ${mesLargo(f)}`;
+};
+
+const LUZ = { rojo: '🔴', amarillo: '🟡', verde: '🟢', neutro: '📅' } as const;
+type Tono = keyof typeof LUZ;
+const tonoDe = (v: number | null): Tono => (v === null ? 'neutro' : v > 10 ? 'rojo' : v < -10 ? 'verde' : 'amarillo');
+
 function Semaforo({ r, p, esMesEnCurso }: { r: Resumen; p: Proyeccion; esMesEnCurso: boolean }) {
   if (!esMesEnCurso) {
-    const v = r.vsMesAnteriorPct;
-    const color = v === null ? 'neutro' : v > 10 ? 'rojo' : v < -10 ? 'verde' : 'amarillo';
+    const tono = tonoDe(r.vsMesAnteriorPct);
+    const estado = { rojo: 'Más que el mes anterior', amarillo: 'Parecido al mes anterior', verde: 'Menos que el mes anterior', neutro: 'Mes cerrado' }[tono];
     return (
-      <section className={`semaforo ${color}`}>
-        <span className="luz" aria-hidden>{color === 'rojo' ? '🔴' : color === 'verde' ? '🟢' : color === 'amarillo' ? '🟡' : '📅'}</span>
-        <div>
-          <h2>En {mesLargo(r.mes)} gastaste {pesos(r.gastosARS)}</h2>
-          {v !== null && <p>{v > 10 ? 'Fue más que el mes anterior.' : v < -10 ? '¡Fue menos que el mes anterior!' : 'Parecido al mes anterior.'}</p>}
+      <section className={`semaforo ${tono}`}>
+        <p className="saludo">Así terminó tu plata en {mesLargo(r.mes)}</p>
+        <div className="hero">
+          <small>Gastaste</small>
+          <strong>{pesos(r.gastosARS)}</strong>
+          {r.gastosUSD > 0 && <small>y {usd(r.gastosUSD)}</small>}
         </div>
+        <span className="pastilla"><span aria-hidden>{LUZ[tono]}</span>{estado}</span>
       </section>
     );
   }
-  const v = p.vsPromedioPct;
-  const color = v === null ? 'neutro' : v > 10 ? 'rojo' : v < -10 ? 'verde' : 'amarillo';
-  const titulo =
-    color === 'rojo' ? 'Este mes venís gastando más que de costumbre'
-      : color === 'verde' ? '¡Este mes venís gastando menos que de costumbre!'
-      : color === 'amarillo' ? 'Este mes venís gastando lo normal'
-      : `Llevás ${pesos(p.gastadoHastaHoy)} gastados este mes`;
+  const tono = tonoDe(p.vsPromedioPct);
+  const estado = { rojo: 'Gastando más que de costumbre', amarillo: 'Gastando lo normal', verde: 'Gastando menos que de costumbre', neutro: 'Todavía sin comparación' }[tono];
   const usado = p.promedioUltimos3Meses > 0 ? Math.round((p.gastadoHastaHoy / p.promedioUltimos3Meses) * 100) : null;
+  const faltan = p.diasDelMes - p.diaDelMes;
   return (
-    <section className={`semaforo ${color}`}>
-      <span className="luz" aria-hidden>{color === 'rojo' ? '🔴' : color === 'verde' ? '🟢' : color === 'amarillo' ? '🟡' : '📅'}</span>
-      <div>
-        <h2>{titulo}</h2>
-        <p>
-          Llevás <b>{pesos(p.gastadoHastaHoy)}</b> en {p.diaDelMes} días.
-          {p.proyeccionCierre > p.gastadoHastaHoy && <> Si seguís así, a fin de mes vas a llegar a unos <b>{pesos(redondo(p.proyeccionCierre))}</b>.</>}
-          {p.promedioUltimos3Meses > 0 && <> Normalmente gastás unos {pesos(redondo(p.promedioUltimos3Meses))} por mes.</>}
-        </p>
-        {usado !== null && (
-          <div className="bateria">
-            <div className="bateria-barra" role="progressbar" aria-valuenow={Math.min(usado, 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Cuánto de tu gasto normal ya usaste">
-              <span style={{ width: `${Math.min(usado, 100)}%` }} />
-            </div>
-            <small>
-              {usado >= 100
-                ? `Ya gastaste más de lo que gastás normalmente en todo un mes, y faltan ${p.diasDelMes - p.diaDelMes} días.`
-                : `Ya usaste el ${usado}% de lo que gastás en un mes normal, y faltan ${p.diasDelMes - p.diaDelMes} días.`}
-            </small>
-          </div>
-        )}
+    <section className={`semaforo ${tono}`}>
+      <p className="saludo">¡Hola! 👋 Así viene tu plata en {mesLargo(r.mes)}</p>
+      <div className="hero">
+        <small>Llevás gastado</small>
+        <strong>{pesos(p.gastadoHastaHoy)}</strong>
       </div>
+      <span className="pastilla"><span aria-hidden>{LUZ[tono]}</span>{estado}</span>
+      <p className="explica">
+        {p.proyeccionCierre > p.gastadoHastaHoy && <>Si seguís así, a fin de mes vas a llegar a unos <b>{pesos(redondo(p.proyeccionCierre))}</b>. </>}
+        {p.promedioUltimos3Meses > 0 && <>Normalmente gastás unos <b>{pesos(redondo(p.promedioUltimos3Meses))}</b> por mes.</>}
+      </p>
+      {usado !== null && (
+        <div className="bateria">
+          <div className="bateria-barra" role="progressbar" aria-valuenow={Math.min(usado, 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Cuánto de tu gasto normal ya usaste">
+            <span style={{ width: `${Math.min(usado, 100)}%` }} />
+          </div>
+          <div className="bateria-pie">
+            <span>{usado >= 100 ? 'Ya pasaste tu gasto de un mes normal' : `Usaste el ${usado}% de un mes normal`}</span>
+            <span>{faltan === 1 ? 'Falta 1 día' : `Faltan ${faltan} días`}</span>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

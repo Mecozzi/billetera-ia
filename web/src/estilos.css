@@ -270,32 +270,40 @@ details summary { cursor: pointer; }
 
 .simple { display: flex; flex-direction: column; gap: 22px; max-width: 820px; font-size: 1.06rem; }
 .simple h2 { font-size: 1.35rem; margin-bottom: 12px; }
-.bloque { background: var(--superficie); border-radius: 18px; padding: 22px 24px; box-shadow: 0 1px 0 var(--borde); }
+.bloque { background: var(--superficie); border-radius: 22px; padding: 24px 26px; box-shadow: 0 1px 0 var(--borde), 0 8px 24px -16px rgb(23 38 43 / 0.18); }
 .ayuda { color: var(--texto-2); font-size: 0.95rem; margin: -6px 0 12px; }
 .ayuda.centro { text-align: center; margin: 0; }
 .grande { font-size: 1.15rem; margin: 0 0 12px; }
 .mas { margin-top: 14px; width: 100%; padding: 12px; border-radius: 12px; border: 1px dashed var(--borde); background: transparent; color: var(--marca); font: inherit; font-weight: 650; cursor: pointer; }
 .mas:hover { background: var(--hundido); }
 
-.semaforo { display: flex; gap: 18px; align-items: flex-start; border-radius: 20px; padding: 24px 26px; background: var(--superficie); border: 2px solid var(--borde); }
-.semaforo .luz { font-size: 2.6rem; line-height: 1; }
-.semaforo h2 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.02em; }
-.semaforo p { margin: 0; font-size: 1.12rem; line-height: 1.5; }
-.semaforo.rojo { background: var(--critico-suave); border-color: color-mix(in srgb, var(--critico) 45%, transparent); }
-.semaforo.amarillo { background: color-mix(in srgb, var(--ambar) 14%, var(--superficie)); border-color: color-mix(in srgb, var(--ambar) 45%, transparent); }
-.semaforo.verde { background: var(--marca-suave); border-color: color-mix(in srgb, var(--marca) 45%, transparent); }
-.bateria { margin-top: 16px; }
-.bateria-barra { height: 16px; border-radius: 8px; background: color-mix(in srgb, var(--texto) 10%, transparent); overflow: hidden; }
-.bateria-barra span { display: block; height: 100%; border-radius: 8px; background: var(--texto); }
-.semaforo.rojo .bateria-barra span { background: var(--critico); }
-.semaforo.verde .bateria-barra span { background: var(--marca); }
-.bateria small { display: block; margin-top: 6px; font-size: 0.95rem; color: var(--texto-2); }
+.semaforo { position: relative; overflow: hidden; border-radius: 26px; padding: 26px 28px 24px; background: var(--superficie); display: flex; flex-direction: column; gap: 10px; }
+.semaforo::after { content: ''; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%; background: var(--tono); opacity: 0.12; pointer-events: none; }
+.semaforo.rojo { --tono: var(--critico); background: linear-gradient(160deg, var(--critico-suave), var(--superficie) 70%); }
+.semaforo.amarillo { --tono: var(--ambar); background: linear-gradient(160deg, color-mix(in srgb, var(--ambar) 18%, var(--superficie)), var(--superficie) 70%); }
+.semaforo.verde { --tono: var(--marca); background: linear-gradient(160deg, var(--marca-suave), var(--superficie) 70%); }
+.semaforo.neutro { --tono: var(--series-2); }
+.saludo { margin: 0; font-size: 1.05rem; color: var(--texto-2); }
+.hero { display: flex; flex-direction: column; }
+.hero small { font-size: 0.95rem; color: var(--texto-2); }
+.hero strong { font-size: clamp(2.6rem, 7vw, 3.6rem); font-weight: 750; letter-spacing: -0.035em; line-height: 1.05; font-variant-numeric: tabular-nums; font-variation-settings: 'wdth' 90; }
+.pastilla { align-self: flex-start; display: inline-flex; gap: 8px; align-items: center; padding: 7px 14px; border-radius: 999px; font-weight: 650; font-size: 0.98rem; background: color-mix(in srgb, var(--tono) 16%, var(--superficie)); color: color-mix(in srgb, var(--tono) 75%, var(--texto)); }
+.explica { margin: 4px 0 0; font-size: 1.1rem; line-height: 1.5; max-width: 52ch; }
+.bateria { margin-top: 8px; }
+.bateria-barra { height: 18px; border-radius: 9px; background: color-mix(in srgb, var(--texto) 9%, transparent); overflow: hidden; }
+.bateria-barra span { display: block; height: 100%; border-radius: 9px; background: var(--tono); }
+.bateria-pie { display: flex; justify-content: space-between; gap: 12px; margin-top: 7px; font-size: 0.92rem; color: var(--texto-2); }
 
 .categorias, .movs, .cuotas-lista, .avisos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .categorias li {
   display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px;
-  background: linear-gradient(to right, var(--marca-suave) var(--lleno), var(--hundido) var(--lleno));
+  background: linear-gradient(to right, color-mix(in srgb, var(--c) 24%, var(--superficie)) var(--lleno), var(--hundido) var(--lleno));
 }
+.categorias .icono { background: color-mix(in srgb, var(--c) 22%, var(--superficie)); }
+.icono.chico[style] { background: color-mix(in srgb, var(--c) 18%, var(--superficie)); }
+.tarjeta-ico { background: color-mix(in srgb, var(--ambar) 18%, var(--superficie)); }
+.movs-dias { display: flex; flex-direction: column; gap: 14px; }
+.dia h3 { margin: 0 0 4px; font-size: 0.9rem; font-weight: 600; color: var(--texto-2); }
 .icono { font-size: 1.7rem; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: var(--superficie); flex-shrink: 0; }
 .icono.chico { font-size: 1.3rem; width: 40px; height: 40px; border-radius: 12px; background: var(--hundido); }
 .cat-texto { display: flex; flex-direction: column; flex: 1; min-width: 0; }
@@ -315,8 +323,7 @@ details summary { cursor: pointer; }
 .avisos li span { font-size: 1.3rem; line-height: 1.2; }
 
 @media (max-width: 640px) {
-  .semaforo { flex-direction: column; gap: 10px; padding: 20px; }
-  .semaforo h2 { font-size: 1.35rem; }
+  .semaforo { padding: 20px; }
   .bloque { padding: 18px 16px; }
   .puntitos { display: none; }
   .acciones .boton-sec { display: none; }

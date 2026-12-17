@@ -3,6 +3,7 @@ import { api, NoAutenticado, type Comparacion, type Movimiento, type Anomalia, t
 import { BarrasCategorias, ColumnasCuotas, FlujoProximosMeses, LineaEvolucion, ReglaDelMes } from './Graficos';
 import { Chat } from './Chat';
 import { VistaSimple } from './Simple';
+import { Anotar } from './Anotar';
 import { fechaCorta, mesConAnio, mesLargo, nombreMes, pct, pesos, usd } from './formato';
 
 interface Datos {
@@ -24,6 +25,7 @@ export function App() {
   const [compararCon, setCompararCon] = useState<string>('');
   const [verTodasAlertas, setVerTodasAlertas] = useState(false);
   const [tab, setTab] = useState<Tab>('inicio');
+  const [hoja, setHoja] = useState<{ movimiento?: Movimiento } | null>(null);
   function irA(t: Tab) {
     setTab(t);
     window.scrollTo({ top: 0 });
@@ -320,10 +322,22 @@ export function App() {
         ) : (
           <main className="contenido">
             <VistaSimple resumen={r} proyeccion={p} esMesEnCurso={esMesEnCurso} cuotas={d.cuotas} proximos={d.proximos}
-              anomalias={d.anomalias} movimientos={d.movimientos} hoy={d.estado.hoy} pantalla={tab} irA={irA} />
+              anomalias={d.anomalias} movimientos={d.movimientos} hoy={d.estado.hoy} pantalla={tab} irA={irA}
+              onEditar={(m) => setHoja({ movimiento: m })} />
           </main>
         )}
       </div>
+
+      {tab !== 'chat' && (
+        <button className="fab" onClick={() => setHoja({})} aria-label="Anotar un gasto">
+          <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /></svg>
+          <span>Anotar</span>
+        </button>
+      )}
+      {hoja && (
+        <Anotar hoy={d.estado.hoy} movimiento={hoja.movimiento} onCerrar={() => setHoja(null)}
+          onListo={(msg) => { setHoja(null); setAviso(msg); cargar(); }} />
+      )}
     </div>
   );
 }

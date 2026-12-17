@@ -1,14 +1,24 @@
 # 💸 Billetera IA
 
-**Agente de IA de finanzas personales pensado para Argentina.** Le subís el CSV del banco o el PDF del resumen de la tarjeta (o le mandás la foto de un ticket por Telegram) y le preguntás en lenguaje natural:
+**Agente de IA de finanzas personales pensado para Argentina, y para cualquier persona: no hace falta saber leer un gráfico.** Le subís el CSV del banco o el PDF del resumen de la tarjeta, anotás a mano lo que pagás en efectivo (o le mandás la foto de un ticket por Telegram) y le preguntás en lenguaje natural:
 
 > *"¿Qué suscripciones me aumentaron más que la inflación?"* · *"¿Cómo vengo el mes que viene con las cuotas?"* · *"¿Cuánto gasté en delivery en dólares?"* · *"¿Gasto más en el súper que en julio o es todo inflación?"* · *"¿Cuánto tengo comprometido en cuotas en enero?"* · *"¿Llego con la plata para el viaje?"*
 
 El agente (Claude con *tool use*) decide qué herramientas usar, consulta tus datos, el dólar del día y la inflación del INDEC, y responde con números reales. Nunca inventa montos: todo sale de una herramienta.
 
-![Dashboard de Billetera IA](docs/dashboard.png)
+![Billetera en el celular: inicio, gastos y anotar un gasto](docs/app-movil.png)
 
-*Los datos de la captura son 100 % inventados (generados con `npm run seed`).*
+![Billetera en la compu](docs/dashboard.png)
+
+*Los datos de las capturas son 100 % inventados (generados con `npm run seed`).*
+
+### Pensada para cualquiera
+
+- **Se entiende sin gráficos.** El inicio responde con un semáforo y una frase: *"Este mes venís gastando más que de costumbre. Llevás $753.340; si seguís así llegás a unos $1.200.000 y normalmente gastás $940.000"*. Las categorías se explican como *"$33 de cada $100 que gastaste"*, no con porcentajes ni ejes.
+- **Funciona como una app.** Pestañas abajo en el celular (al costado en la compu), botón **Anotar** siempre a mano, y se puede instalar como app desde Chrome o Edge (manifest + ícono propio).
+- **Anotar un gasto lleva tres toques:** monto, categoría (con su ícono) y listo. La fecha queda en hoy.
+- **Corregir también:** tocás cualquier gasto para cambiarle la categoría, el monto o la fecha, o borrarlo. Al cambiar la categoría podés aplicarla a todo ese comercio, y lo que importes después ya entra bien.
+- **El detalle sigue estando** en *Análisis*: regla del mes, comparación entre meses ajustada por inflación, flujo de los próximos meses, suscripciones, presupuestos y metas.
 
 ---
 
@@ -16,6 +26,7 @@ El agente (Claude con *tool use*) decide qué herramientas usar, consulta tus da
 
 | | |
 |---|---|
+| ✍️ **Anotás a mano** | Efectivo, transferencias, lo que sea: monto, categoría y fecha en una hoja simple. Dos cafés iguales el mismo día son dos gastos (lo manual no se deduplica). Editar y borrar desde la lista de gastos, con auditoría. |
 | 📥 **Importa cualquier banco** | CSV con detección automática de columnas y formato argentino (`1.234,56`, `;`, débito/crédito), PDF de resumen de tarjeta (cuotas `C.03/12`, columna en dólares, devoluciones) y fotos de tickets con la visión de Claude. Reimportar el mismo archivo no duplica nada. |
 | 🏷️ **Categoriza y aprende** | Cascada barata → cara: lo que corregiste antes → reglas → Claude (una sola llamada por lote, por comercio único) → "Otros". Lo que resuelve la IA o corregís vos queda guardado y no se vuelve a preguntar. |
 | 🔁 **Detecta suscripciones y aumentos** | Encuentra débitos mensuales sin depender de la categoría, distingue suscripciones (monto fijo con escalones) de servicios (luz, gas, internet), marca las que dejaste de pagar y **compara cada aumento contra la inflación del mismo período**. |
@@ -59,7 +70,7 @@ flowchart LR
   I[Importadores<br/>CSV · PDF · ticket] --> CAT[Categorizador<br/>reglas → memoria → IA] --> DB
 ```
 
-- **Web**: dashboard + chat que muestra qué herramientas usó el agente para cada respuesta.
+- **Web / app**: vista simple para cualquiera (inicio, gastos, cuotas), anotar y corregir gastos, análisis detallado y chat que muestra qué herramientas usó el agente para cada respuesta. Responsive e instalable.
 - **Telegram**: le escribís, le mandás el resumen o la foto del ticket desde el celular. El día 1 de cada mes te manda el reporte del mes que cerró. Solo responde a los chats autorizados.
 - **MCP**: las mismas 19 herramientas, disponibles desde Claude Desktop, Claude Code o Cursor.
 - **CLI**: `npm run chat`.
@@ -136,11 +147,12 @@ docker compose --profile telegram up --build   # + bot de Telegram
 ## Tests y evals
 
 ```bash
-npm test          # 81 tests: parsers, categorizador, análisis, loop agéntico, API, MCP, datos de mercado y seguridad
-(cd web && npm test)
+npm test          # 109 tests: unitarios (parsers, categorizador, análisis, loop agéntico, API, MCP, mercado, seguridad) + integración
+(cd web && npm test)   # formato y lectura de montos que escribe la persona
 npm run evals     # casos contra Claude real (requiere ANTHROPIC_API_KEY)
 ```
 
+- **Tests de integración** (`tests/integracion.test.ts`): levantan la API real sobre HTTP con una base SQLCipher en disco y recorren el uso diario de punta a punta: sin sesión no se lee nada → login (contraseña incorrecta rechazada, cookie `HttpOnly` + `SameSite=Strict`) → importar un CSV dos veces sin duplicar → CSRF rechazado desde otro sitio → anotar gastos a mano (dos iguales cuentan como dos) y validación de lo que se anota → corregir la categoría de un comercio y comprobar que el próximo resumen ya entra bien → editar y borrar → el resumen del mes refleja todo → cada cambio queda en la auditoría → el archivo en disco no se puede abrir sin la clave → al cerrar sesión se pierde el acceso.
 - **Tests de seguridad**: el archivo cifrado no contiene texto legible y no abre con otra clave; la API no devuelve datos sin sesión; fuerza bruta bloqueada; CSRF rechazado; una acción propuesta por el agente no se ejecuta sin confirmación, no se puede confirmar desde otra sesión ni reutilizar; una "orden" inyectada no cambia datos.
 - **Tests** (Vitest): el loop del agente se prueba con un cliente de Claude guionado (herramientas en paralelo, errores, límite de iteraciones, historial, cache). El MCP se prueba con un cliente real sobre transporte en memoria.
 - **Evals** (`evals/`): preguntas reales con aserciones sobre qué herramientas debe usar el agente, qué datos debe mencionar y qué herramientas **no** debe usar (por ejemplo, no crear un presupuesto si no se lo pidieron). Corren en CI cuando el repo tiene el secreto `ANTHROPIC_API_KEY`.

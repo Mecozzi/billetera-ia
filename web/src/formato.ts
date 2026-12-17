@@ -11,3 +11,14 @@ export const fechaCorta = (f: string) => `${Number(f.slice(8, 10))} ${MESES[Numb
 const MESES_LARGOS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 export const mesLargo = (mes: string) => MESES_LARGOS[Number(mes.slice(5, 7)) - 1];
 export const mesConAnio = (mes: string) => `${mesLargo(mes)[0].toUpperCase()}${mesLargo(mes).slice(1)} ${mes.slice(0, 4)}`;
+
+/** "2.500,50" / "2500.5" / "$ 2.500" → 2500.5 */
+export function leerMonto(texto: string): number | null {
+  let t = texto.replace(/[^\d.,]/g, '');
+  if (!t) return null;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  const n = Number(t);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+}
+

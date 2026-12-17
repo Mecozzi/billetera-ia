@@ -59,9 +59,10 @@ interface Props {
   hoy: string;
   pantalla: 'inicio' | 'gastos' | 'cuotas';
   irA: (p: 'gastos' | 'cuotas') => void;
+  onEditar: (m: Movimiento) => void;
 }
 
-export function VistaSimple({ resumen: r, proyeccion: p, esMesEnCurso, cuotas, proximos, anomalias, movimientos, hoy, pantalla, irA }: Props) {
+export function VistaSimple({ resumen: r, proyeccion: p, esMesEnCurso, cuotas, proximos, anomalias, movimientos, hoy, pantalla, irA, onEditar }: Props) {
   const enInicio = pantalla === 'inicio';
   const [todasCategorias, setTodasCategorias] = useState(false);
   const [todosMovs, setTodosMovs] = useState(false);
@@ -101,7 +102,7 @@ export function VistaSimple({ resumen: r, proyeccion: p, esMesEnCurso, cuotas, p
         </ul>
         {!enInicio && categorias.length > 6 && (
           <button className="mas" onClick={() => setTodasCategorias((v) => !v)}>
-            {todasCategorias ? 'Mostrar menos' : `Ver las otras ${categorias.length - 6} categorías`}
+            {todasCategorias ? 'Mostrar menos' : categorias.length - 6 === 1 ? 'Ver 1 categoría más' : `Ver las otras ${categorias.length - 6} categorías`}
           </button>
         )}
       </section>}
@@ -152,6 +153,7 @@ export function VistaSimple({ resumen: r, proyeccion: p, esMesEnCurso, cuotas, p
 
       {pantalla === 'gastos' && <section className="bloque">
         <h2>Tus gastos de {mesLargo(r.mes)}</h2>
+        <p className="ayuda">Tocá un gasto para cambiarle la categoría, corregirlo o borrarlo.</p>
         <div className="movs-dias">
           {agruparPorDia(todosMovs ? gastos : gastos.slice(0, 8), hoy).map(([dia, lista]) => (
             <div key={dia} className="dia">
@@ -159,9 +161,11 @@ export function VistaSimple({ resumen: r, proyeccion: p, esMesEnCurso, cuotas, p
               <ul className="movs">
                 {lista.map((m) => (
                   <li key={m.id}>
-                    <span className="icono chico" style={color(m.categoria)} aria-hidden>{icono(m.categoria)}</span>
-                    <span className="cat-texto"><strong>{m.comercio}</strong><small>{m.categoria}{m.cuotasTotal ? ` · cuota ${m.cuotaActual} de ${m.cuotasTotal}` : ''}</small></span>
-                    <span className="cat-monto">{m.moneda === 'USD' ? usd(m.monto) : pesos(m.monto)}</span>
+                    <button className="mov-boton" onClick={() => onEditar(m)} aria-label={`Editar ${m.comercio}`}>
+                      <span className="icono chico" style={color(m.categoria)} aria-hidden>{icono(m.categoria)}</span>
+                      <span className="cat-texto"><strong>{m.comercio}</strong><small>{m.categoria}{m.cuotasTotal ? ` · cuota ${m.cuotaActual} de ${m.cuotasTotal}` : ''}</small></span>
+                      <span className="cat-monto">{m.moneda === 'USD' ? usd(m.monto) : pesos(m.monto)}</span>
+                    </button>
                   </li>
                 ))}
               </ul>

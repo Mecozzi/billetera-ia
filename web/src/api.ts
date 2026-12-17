@@ -44,11 +44,14 @@ export interface Comparacion {
   inflacionEntreMesesPct: number;
   porCategoria: Array<{ categoria: string; a: number; b: number; diferencia: number; variacionNominalPct: number | null; variacionRealPct: number | null }>;
 }
-export interface Movimiento { id: number; fecha: string; comercio: string; categoria: string; monto: number; moneda: 'ARS' | 'USD'; tipo: 'gasto' | 'ingreso'; cuotaActual: number | null; cuotasTotal: number | null }
+export interface Movimiento { id: number; fecha: string; descripcion: string; origen: string; comercio: string; categoria: string; monto: number; moneda: 'ARS' | 'USD'; tipo: 'gasto' | 'ingreso'; cuotaActual: number | null; cuotasTotal: number | null }
 export interface RespuestaChat { texto: string; pasos: Array<{ herramienta: string; ok: boolean; ms: number }>; pendientes: AccionPendiente[] }
 
 const JSON_H = { 'content-type': 'application/json' };
 const post = <T>(ruta: string, datos: unknown) => req<T>(ruta, { method: 'POST', headers: JSON_H, body: JSON.stringify(datos) });
+const patch = <T>(ruta: string, datos: unknown) => req<T>(ruta, { method: 'PATCH', headers: JSON_H, body: JSON.stringify(datos) });
+
+export interface NuevoMovimiento { fecha: string; descripcion: string; monto: number; tipo: 'gasto' | 'ingreso'; categoria: string }
 
 export const api = {
   sesion: () => req<{ requiereClave: boolean; autenticado: boolean }>('/sesion'),
@@ -69,6 +72,10 @@ export const api = {
   movimientosDelMes: (mes: string) => req<Movimiento[]>(`/movimientos?desde=${mes}-01&hasta=${mes}-31&limite=500`),
   proximosMeses: () => req<ProximosMeses>('/proximos-meses?meses=4'),
   evolucion: () => req<PuntoEvolucion[]>('/evolucion?meses=6'),
+  anotar: (m: NuevoMovimiento) => post<{ id: number }>('/movimientos', m),
+  editar: (id: number, cambios: Partial<NuevoMovimiento> & { aplicarAlComercio?: boolean }) =>
+    patch<{ movimiento: Movimiento; afectados: number }>(`/movimientos/${id}`, cambios),
+  borrarMovimiento: (id: number) => req<{ ok: true }>(`/movimientos/${id}`, { method: 'DELETE' }),
   chat: (mensaje: string, sesion: string) => post<RespuestaChat>('/chat', { mensaje, sesion }),
   importar: (archivo: File) => {
     const fd = new FormData();

@@ -5,7 +5,7 @@ import { csrf } from "hono/csrf";
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import type { App } from '../app.js';
-import { auditar, listarMovimientos, rangoDeDatos } from '../core/db.js';
+import { auditar, borrarMovimiento, categorizarComercio, editarMovimiento, insertarMovimientos, listarMovimientos, rangoDeDatos } from '../core/db.js';
 import { config } from '../core/config.js';
 import { cerrarSesion, crearSesion, duracionSesionSegundos, hayClave, sesionValida, verificarClave } from '../seguridad/auth.js';
 import { Limitador } from '../seguridad/limites.js';
@@ -86,7 +86,7 @@ export function crearAPI(app: App, opciones: OpcionesAPI = {}) {
   };
 
   api.onError((err, c) => {
-    if (err instanceof HTTPException) return err.getResponse();
+    if (err instanceof HTTPException) return err.message ? c.json({ error: err.message }, err.status) : err.getResponse();
     // Errores de validación y de negocio vuelven al cliente; los inesperados no exponen detalles internos.
     if (err instanceof z.ZodError) return c.json({ error: 'Datos inválidos', detalle: err.issues.map((i) => i.message) }, 400);
     if (err instanceof Error && /^(El |La |No |Archivo|Formato|Falta|Pasá|Indicá|Parámetros)/.test(err.message)) return c.json({ error: err.message }, 400);
@@ -126,6 +126,42 @@ export function crearAPI(app: App, opciones: OpcionesAPI = {}) {
         limite: Math.min(Number(q.limite ?? 200), 1000),
       }),
     );
+  });
+
+  // ---- Carga y corrección a mano ----
+  const FECHA = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+  const MONTO = z.number().positive().max(1e12);
+  const DESC = z.string().trim().min(1).max(120);
+
+  api.post('/movimientos', async (c) => {
+    const m = z
+      .object({ fecha: FECHA, descripcion: DESC, monto: MONTO, tipo: z.enum(['gasto', 'ingreso']), categoria: z.enum(CATEGORIAS), moneda: z.enum(['ARS', 'USD']).default('ARS') })
+      .parse(await c.req.json());
+    const r = insertarMovimientos(app.db, [{ ...m, origen: 'manual', manual: true }]);
+    auditar(app.db, 'movimiento_manual', { id: r.ids[0], categoria: m.categoria }, ipDe(c));
+    return c.json({ id: r.ids[0] }, 201);
+  });
+
+  api.patch('/movimientos/:id{[0-9]+}', async (c) => {
+    const id = Number(c.req.param('id'));
+    const cambios = z
+      .object({ fecha: FECHA, descripcion: DESC, monto: MONTO, tipo: z.enum(['gasto', 'ingreso']), categoria: z.enum(CATEGORIAS), aplicarAlComercio: z.boolean() })
+      .partial()
+      .parse(await c.req.json());
+    const { aplicarAlComercio, ...resto } = cambios;
+    const mov = editarMovimiento(app.db, id, resto);
+    if (!mov) throw new HTTPException(404, { message: 'No existe ese movimiento' });
+    let afectados = 1;
+    if (aplicarAlComercio && resto.categoria) afectados = categorizarComercio(app.db, mov.comercio, resto.categoria);
+    auditar(app.db, 'movimiento_editado', { id, campos: Object.keys(resto), aplicarAlComercio: !!aplicarAlComercio }, ipDe(c));
+    return c.json({ movimiento: mov, afectados });
+  });
+
+  api.delete('/movimientos/:id{[0-9]+}', (c) => {
+    const id = Number(c.req.param('id'));
+    if (!borrarMovimiento(app.db, id)) throw new HTTPException(404, { message: 'No existe ese movimiento' });
+    auditar(app.db, 'movimiento_borrado', { id }, ipDe(c));
+    return c.json({ ok: true });
   });
 
   /** Evolución mensual: gasto nominal vs gasto expresado en pesos de hoy (descontando inflación). */

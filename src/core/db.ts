@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3-multiple-ciphers';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Categoria, Movimiento, MovimientoNuevo, OrigenCategoria } from './tipos.js';
 import { normalizarComercio } from './comercios.js';
 import { redactar } from '../seguridad/redactar.js';
@@ -161,7 +161,7 @@ export function insertarMovimientos(db: DB, movs: MovimientoNuevo[]): ResultadoI
         cuotaActual: m.cuotaActual ?? null,
         cuotasTotal: m.cuotasTotal ?? null,
         comercio: normalizarComercio(redactar(m.descripcion)),
-        hash: hashMovimiento(m, ocurrencia),
+        hash: m.manual ? `manual-${randomUUID()}` : hashMovimiento(m, ocurrencia),
       });
       if (r.changes > 0) {
         res.insertados++;
@@ -198,6 +198,43 @@ export function listarMovimientos(db: DB, f: FiltroMovimientos = {}): Movimiento
   const sql = `SELECT * FROM movimientos ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
     ORDER BY fecha DESC, id DESC ${f.limite ? 'LIMIT ' + Math.floor(f.limite) : ''}`;
   return (db.prepare(sql).all(p) as FilaMovimiento[]).map(aMovimiento);
+}
+
+export interface CambiosMovimiento {
+  fecha?: string;
+  descripcion?: string;
+  monto?: number;
+  tipo?: 'gasto' | 'ingreso';
+  categoria?: Categoria;
+}
+
+/** Edita un movimiento. Si cambia la categoría, queda marcada como elegida por el usuario (la IA no la pisa). */
+export function editarMovimiento(db: DB, id: number, c: CambiosMovimiento): Movimiento | undefined {
+  const sets: string[] = [];
+  const p: Record<string, unknown> = { id };
+  if (c.fecha !== undefined) (sets.push('fecha = @fecha'), (p.fecha = c.fecha));
+  if (c.monto !== undefined) (sets.push('monto = @monto'), (p.monto = c.monto));
+  if (c.tipo !== undefined) (sets.push('tipo = @tipo'), (p.tipo = c.tipo));
+  if (c.descripcion !== undefined) {
+    const desc = redactar(c.descripcion);
+    sets.push('descripcion = @descripcion', 'comercio = @comercio');
+    p.descripcion = desc;
+    p.comercio = normalizarComercio(desc);
+  }
+  if (c.categoria !== undefined) (sets.push("categoria = @categoria", "categorizado_por = 'usuario'"), (p.categoria = c.categoria));
+  if (sets.length) db.prepare(`UPDATE movimientos SET ${sets.join(', ')} WHERE id = @id`).run(p);
+  const fila = db.prepare('SELECT * FROM movimientos WHERE id = ?').get(id) as FilaMovimiento | undefined;
+  return fila && aMovimiento(fila);
+}
+
+export function borrarMovimiento(db: DB, id: number): boolean {
+  return db.prepare('DELETE FROM movimientos WHERE id = ?').run(id).changes > 0;
+}
+
+/** Aplica una categoría a todos los movimientos de un comercio y la recuerda para los próximos. */
+export function categorizarComercio(db: DB, comercio: string, categoria: Categoria): number {
+  guardarRegla(db, comercio, categoria, 'usuario');
+  return db.prepare("UPDATE movimientos SET categoria = ?, categorizado_por = 'usuario' WHERE comercio = ?").run(categoria, comercio).changes;
 }
 
 export function actualizarCategoria(db: DB, id: number, categoria: Categoria, por: OrigenCategoria) {

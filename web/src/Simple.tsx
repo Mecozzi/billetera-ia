@@ -38,9 +38,9 @@ const COLOR: Record<string, string> = {
   'Impuestos y comisiones': '#7d8580',
   Transferencias: '#7d8580',
   Ingresos: '#2e7d46',
-  Otros: '#8c7a5b',
+  Otros: '#6b7f95',
 };
-const color = (c: string) => ({ '--c': COLOR[c] ?? '#8c7a5b' }) as React.CSSProperties;
+const color = (c: string) => ({ '--c': COLOR[c] ?? '#6b7f95' }) as React.CSSProperties;
 
 /** Redondea a un número fácil de leer: 1.901.732 → 1.900.000. */
 const redondo = (n: number) => {

@@ -57,13 +57,17 @@ interface Props {
   anomalias: Anomalia[];
   movimientos: Movimiento[];
   hoy: string;
+  pantalla: 'inicio' | 'gastos' | 'cuotas';
+  irA: (p: 'gastos' | 'cuotas') => void;
 }
 
-export function VistaSimple({ resumen: r, proyeccion: p, esMesEnCurso, cuotas, proximos, anomalias, movimientos, hoy }: Props) {
+export function VistaSimple({ resumen: r, proyeccion: p, esMesEnCurso, cuotas, proximos, anomalias, movimientos, hoy, pantalla, irA }: Props) {
+  const enInicio = pantalla === 'inicio';
   const [todasCategorias, setTodasCategorias] = useState(false);
   const [todosMovs, setTodosMovs] = useState(false);
   const categorias = r.porCategoria.filter((c) => c.categoria !== 'Transferencias');
   const totalCat = categorias.reduce((s, c) => s + c.total, 0) || 1;
+  const maxCat = categorias[0]?.total || 1;
   const mesQueViene = proximos.meses[0];
   const cuotasMesQueViene = cuotas.compromisoPorMes.find((c) => c.mes === mesQueViene?.mes)?.total ?? mesQueViene?.cuotas ?? 0;
   const primerAlivio = proximos.alivios.map((a) => a.desde).sort()[0];
@@ -73,35 +77,41 @@ export function VistaSimple({ resumen: r, proyeccion: p, esMesEnCurso, cuotas, p
 
   return (
     <div className="simple">
-      <Semaforo r={r} p={p} esMesEnCurso={esMesEnCurso} />
+      {enInicio && <Semaforo r={r} p={p} esMesEnCurso={esMesEnCurso} />}
 
-      <section className="bloque">
-        <h2>¿En qué gastaste en {mesLargo(r.mes)}?</h2>
+      {pantalla !== 'cuotas' && <section className="bloque">
+        <div className="bloque-titulo">
+          <h2>¿En qué gastaste?</h2>
+          {enInicio && categorias.length > 4 && <button className="ver-todo" onClick={() => irA('gastos')}>Ver todo</button>}
+        </div>
         <ul className="categorias">
-          {(todasCategorias ? categorias : categorias.slice(0, 5)).map((c) => {
+          {(enInicio ? categorias.slice(0, 4) : todasCategorias ? categorias : categorias.slice(0, 6)).map((c) => {
             const de100 = Math.round((c.total / totalCat) * 100);
             return (
-              <li key={c.categoria} style={{ ...color(c.categoria), '--lleno': `${Math.max(de100, 2)}%` } as React.CSSProperties}>
+              <li key={c.categoria} style={{ ...color(c.categoria), '--lleno': `${Math.max((c.total / maxCat) * 100, 3)}%` } as React.CSSProperties}>
                 <span className="icono" aria-hidden>{icono(c.categoria)}</span>
                 <span className="cat-texto">
-                  <strong>{c.categoria}</strong>
+                  <span className="cat-fila"><strong>{c.categoria}</strong><span className="cat-monto">{pesos(c.total)}</span></span>
+                  <span className="cat-barra" aria-hidden><i /></span>
                   <small>{de100 < 1 ? 'Menos de $1' : `$${de100}`} de cada $100 que gastaste</small>
                 </span>
-                <span className="cat-monto">{pesos(c.total)}</span>
               </li>
             );
           })}
         </ul>
-        {categorias.length > 5 && (
+        {!enInicio && categorias.length > 6 && (
           <button className="mas" onClick={() => setTodasCategorias((v) => !v)}>
-            {todasCategorias ? 'Mostrar menos' : `Ver las otras ${categorias.length - 5} categorías`}
+            {todasCategorias ? 'Mostrar menos' : `Ver las otras ${categorias.length - 6} categorías`}
           </button>
         )}
-      </section>
+      </section>}
 
-      {cuotas.planes.length > 0 && (
+      {pantalla !== 'gastos' && cuotas.planes.length > 0 && (
         <section className="bloque">
-          <h2>Cuotas que ya tenés que pagar</h2>
+          <div className="bloque-titulo">
+            <h2>{enInicio ? 'Tus cuotas' : 'Cuotas que ya tenés que pagar'}</h2>
+            {enInicio && <button className="ver-todo" onClick={() => irA('cuotas')}>Ver todas</button>}
+          </div>
           <p className="grande">
             En {mesQueViene ? mesLargo(mesQueViene.mes) : 'el próximo mes'} ya tenés <b>{pesos(cuotasMesQueViene)}</b> en cuotas, antes de gastar nada nuevo.
           </p>
@@ -110,7 +120,7 @@ export function VistaSimple({ resumen: r, proyeccion: p, esMesEnCurso, cuotas, p
               <span aria-hidden>🎉</span> Buena noticia: a partir de {mesLargo(primerAlivio)} terminás de pagar {alivios.length === 1 ? alivios[0].comercio : `${alivios.length} compras en cuotas`} y te quedan <b>{pesos(alivioTotal)} más por mes</b>.
             </p>
           )}
-          <ul className="cuotas-lista">
+          {!enInicio && <ul className="cuotas-lista">
             {cuotas.planes.map((c) => {
               const faltan = c.cuotasTotal - c.cuotaActual;
               return (
@@ -124,11 +134,11 @@ export function VistaSimple({ resumen: r, proyeccion: p, esMesEnCurso, cuotas, p
                 </li>
               );
             })}
-          </ul>
+          </ul>}
         </section>
       )}
 
-      {anomalias.length > 0 && (
+      {enInicio && anomalias.length > 0 && (
         <section className="bloque">
           <h2>Para que mires</h2>
           <p className="ayuda">Cosas que nos llamaron la atención. Si están bien, no tenés que hacer nada.</p>
@@ -140,7 +150,7 @@ export function VistaSimple({ resumen: r, proyeccion: p, esMesEnCurso, cuotas, p
         </section>
       )}
 
-      <section className="bloque">
+      {pantalla === 'gastos' && <section className="bloque">
         <h2>Tus gastos de {mesLargo(r.mes)}</h2>
         <div className="movs-dias">
           {agruparPorDia(todosMovs ? gastos : gastos.slice(0, 8), hoy).map(([dia, lista]) => (
@@ -161,7 +171,7 @@ export function VistaSimple({ resumen: r, proyeccion: p, esMesEnCurso, cuotas, p
         {gastos.length > 8 && (
           <button className="mas" onClick={() => setTodosMovs((v) => !v)}>{todosMovs ? 'Mostrar menos' : `Ver los ${gastos.length} gastos`}</button>
         )}
-      </section>
+      </section>}
       <p className="ayuda centro">Datos hasta el {fechaCorta(hoy)}. Para sumar más, subí un resumen nuevo.</p>
     </div>
   );

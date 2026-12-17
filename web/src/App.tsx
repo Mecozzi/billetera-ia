@@ -23,12 +23,10 @@ export function App() {
   const [mesElegido, setMesElegido] = useState<string | null>(null);
   const [compararCon, setCompararCon] = useState<string>('');
   const [verTodasAlertas, setVerTodasAlertas] = useState(false);
-  const [vista, setVista] = useState<'simple' | 'detalle'>(() => {
-    try { return localStorage.getItem('vista') === 'detalle' ? 'detalle' : 'simple'; } catch { return 'simple'; }
-  });
-  function cambiarVista(v: 'simple' | 'detalle') {
-    setVista(v);
-    try { localStorage.setItem('vista', v); } catch { /* sin almacenamiento: no pasa nada */ }
+  const [tab, setTab] = useState<Tab>('inicio');
+  function irA(t: Tab) {
+    setTab(t);
+    window.scrollTo({ top: 0 });
   }
 
   const cargar = useCallback(async () => {
@@ -92,46 +90,66 @@ export function App() {
   const alertas = verTodasAlertas ? d.anomalias : d.anomalias.slice(0, 3);
   const aumentaronMas = d.subs.filter((s) => s.inflacionMismoPeriodoPct !== null && s.aumentoDesdeInicioPct > s.inflacionMismoPeriodoPct + 2);
 
+  const TITULOS: Record<Tab, string> = { inicio: 'Inicio', gastos: 'Gastos', cuotas: 'Cuotas', chat: 'Preguntar', analisis: 'Análisis' };
+
   return (
-    <div className="layout">
-      <main>
-        <header className="portada">
-          <div className="barra-superior">
-            <span className="marca">Billetera</span>
-            <div className="acciones">
-              <button className="boton-sec" onClick={() => cambiarVista(vista === 'simple' ? 'detalle' : 'simple')}>
-                {vista === 'simple' ? 'Ver más detalle' : 'Volver a la vista simple'}
-              </button>
-              <label className="boton">Subir resumen<input type="file" accept=".csv,.pdf,.txt" hidden onChange={(e) => importar(e.target.files?.[0])} /></label>
-              <details className="menu">
-                <summary>Mi cuenta</summary>
-                <div>
-                  <a href="/api/exportar">Exportar mis datos</a>
-                  <button onClick={borrarTodo}>Borrar todos mis datos</button>
-                  <button onClick={salir}>Cerrar sesión</button>
-                </div>
-              </details>
+    <div className="app">
+      <nav className="tabs" aria-label="Secciones">
+        <span className="marca tabs-marca">Billetera</span>
+        {(Object.keys(TITULOS) as Tab[]).map((t) => (
+          <button key={t} className={t === tab ? 'activa' : ''} aria-current={t === tab ? 'page' : undefined} onClick={() => irA(t)}>
+            <IconoTab tab={t} />
+            <span>{TITULOS[t]}</span>
+          </button>
+        ))}
+      </nav>
+
+      <div className={`pantalla pantalla-${tab}`}>
+        <header className="app-top">
+          {tab === 'chat' ? <h1 className="app-titulo">Preguntar</h1> : (
+            <div className="mes-pill">
+              <button aria-label="Mes anterior" disabled={idxMes >= d.meses.length - 1} onClick={() => setMesElegido(d.meses[idxMes + 1])}>{CHEVRON_IZQ}</button>
+              <label>
+                <span className="oculto">Mes</span>
+                <select value={r.mes} onChange={(e) => setMesElegido(e.target.value)}>
+                  {d.meses.map((m) => <option key={m} value={m}>{mesConAnio(m)}</option>)}
+                </select>
+              </label>
+              <button aria-label="Mes siguiente" disabled={idxMes <= 0} onClick={() => setMesElegido(d.meses[idxMes - 1])}>{CHEVRON_DER}</button>
             </div>
-          </div>
-
-          <div className="titulo-mes">
-            <button className="flecha" aria-label="Mes anterior" disabled={idxMes >= d.meses.length - 1} onClick={() => setMesElegido(d.meses[idxMes + 1])}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
-            <label className="selector-mes">
-              <span className="oculto">Mes</span>
-              <select value={r.mes} onChange={(e) => setMesElegido(e.target.value)}>
-                {d.meses.map((m) => <option key={m} value={m}>{mesConAnio(m)}</option>)}
-              </select>
+          )}
+          <div className="acciones">
+            <label className="boton boton-subir" title="Subir resumen">
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0l-5 5m5-5l5 5M5 20h14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <span>Subir resumen</span>
+              <input type="file" accept=".csv,.pdf,.txt" hidden onChange={(e) => importar(e.target.files?.[0])} />
             </label>
-            <button className="flecha" aria-label="Mes siguiente" disabled={idxMes <= 0} onClick={() => setMesElegido(d.meses[idxMes - 1])}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
-            {vista === 'detalle' && <label className="comparar">Comparar con
-              <select value={compararCon} onChange={(e) => setCompararCon(e.target.value)}>
-                <option value="">Ningún mes</option>
-                {d.meses.filter((m) => m !== r.mes).map((m) => <option key={m} value={m}>{mesConAnio(m)}</option>)}
-              </select>
-            </label>}
+            <details className="menu">
+              <summary aria-label="Mi cuenta">
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+              </summary>
+              <div>
+                <a href="/api/exportar">Exportar mis datos</a>
+                <button onClick={borrarTodo}>Borrar todos mis datos</button>
+                <button onClick={salir}>Cerrar sesión</button>
+              </div>
+            </details>
           </div>
+        </header>
+        {aviso && <p className="aviso" onClick={() => setAviso('')}>{aviso}</p>}
 
-          {vista === 'detalle' && (esMesEnCurso ? (
+        {tab === 'chat' ? (
+          <Chat disponible={d.estado.chatDisponible} onCambio={cargar} />
+        ) : tab === 'analisis' ? (
+          <main className="contenido analisis">
+            <header className="portada">
+          <label className="comparar">Comparar con
+            <select value={compararCon} onChange={(e) => setCompararCon(e.target.value)}>
+              <option value="">Ningún mes</option>
+              {d.meses.filter((m) => m !== r.mes).map((m) => <option key={m} value={m}>{mesConAnio(m)}</option>)}
+            </select>
+          </label>
+          {(esMesEnCurso ? (
             <>
               <p className="frase">
                 Llevás <b>{pesos(p.gastadoHastaHoy)}</b> al día {p.diaDelMes}. A este ritmo cerrás {mesLargo(r.mes)} en <b>{pesos(p.proyeccionCierre)}</b>
@@ -145,19 +163,13 @@ export function App() {
             </p>
           ))}
 
-          {vista === 'detalle' && <dl className="datos">
+          {<dl className="datos">
             {esMesEnCurso && <div><dt>Gasto variable vs. lo habitual</dt><dd>{pct(p.ritmoVsHabitualPct)}</dd></div>}
             {!esMesEnCurso && <div><dt>Cuotas de {mesLargo(d.estado.hoy.slice(0, 7))}</dt><dd>{pesos(d.cuotas.compromisoPorMes.find((c) => c.mes === d.estado.hoy.slice(0, 7))?.total ?? 0)}</dd></div>}
             <div><dt>Cuotas pendientes</dt><dd>{pesos(d.cuotas.totalPendienteARS)}</dd><small>{d.cuotas.planes.length} compras</small></div>
             <div><dt>Movimientos de {mesLargo(r.mes)}</dt><dd>{d.movimientos.length}</dd><small>{d.estado.cantidad} en total</small></div>
           </dl>}
-        </header>
-        {aviso && <p className="aviso" onClick={() => setAviso('')}>{aviso}</p>}
-
-        {vista === 'simple' ? (
-          <VistaSimple resumen={r} proyeccion={p} esMesEnCurso={esMesEnCurso} cuotas={d.cuotas} proximos={d.proximos}
-            anomalias={d.anomalias} movimientos={d.movimientos} hoy={d.estado.hoy} />
-        ) : (<>
+            </header>
 
         {d.anomalias.length > 0 && (
           <section className="tarjeta alertas">
@@ -304,10 +316,32 @@ export function App() {
             ))}
           </section>
         </div>
-        </>)}
-      </main>
-      <Chat disponible={d.estado.chatDisponible} onCambio={cargar} />
+          </main>
+        ) : (
+          <main className="contenido">
+            <VistaSimple resumen={r} proyeccion={p} esMesEnCurso={esMesEnCurso} cuotas={d.cuotas} proximos={d.proximos}
+              anomalias={d.anomalias} movimientos={d.movimientos} hoy={d.estado.hoy} pantalla={tab} irA={irA} />
+          </main>
+        )}
+      </div>
     </div>
+  );
+}
+
+type Tab = 'inicio' | 'gastos' | 'cuotas' | 'chat' | 'analisis';
+const CHEVRON_IZQ = <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const CHEVRON_DER = <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+
+function IconoTab({ tab }: { tab: Tab }) {
+  const trazo = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      {tab === 'inicio' && <path {...trazo} d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />}
+      {tab === 'gastos' && <><path {...trazo} d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path {...trazo} d="M9 8h6M9 12h6" /></>}
+      {tab === 'cuotas' && <><rect {...trazo} x="3" y="5" width="18" height="14" rx="2.5" /><path {...trazo} d="M3 10h18M7 15h4" /></>}
+      {tab === 'chat' && <path {...trazo} d="M4 5h16v11H9l-5 4z" />}
+      {tab === 'analisis' && <path {...trazo} d="M4 20V10M10 20V4M16 20v-7M22 20H2" />}
+    </svg>
   );
 }
 

@@ -1,0 +1,15 @@
+{
+  "name": "Billetera",
+  "short_name": "Billetera",
+  "description": "Tus gastos, cuotas y ahorro, claros y en un solo lugar.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#e8ede8",
+  "theme_color": "#2e6b57",
+  "lang": "es-AR",
+  "icons": [
+    { "src": "/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

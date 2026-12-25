@@ -4,6 +4,7 @@ import { BarrasCategorias, ColumnasCuotas, FlujoProximosMeses, LineaEvolucion, R
 import { Chat } from './Chat';
 import { VistaSimple } from './Simple';
 import { Anotar } from './Anotar';
+import { Mascota } from './Mascota';
 import { fechaCorta, mesConAnio, mesLargo, nombreMes, pct, pesos, usd } from './formato';
 
 interface Datos {
@@ -80,9 +81,10 @@ export function App() {
   if (!d.estado.cantidad)
     return (
       <main className="vacio">
+        <Mascota animo="curiosa" tamano={150} />
         <h1 className="marca">Billetera</h1>
-        <p>Todavía no hay movimientos. Subí el CSV de tu banco o el PDF del resumen de la tarjeta, o corré <code>npm run seed</code>.</p>
-        <label className="boton">Importar archivo<input type="file" accept=".csv,.pdf,.txt" hidden onChange={(e) => importar(e.target.files?.[0])} /></label>
+        <p>Todavía no hay nada por acá. Subí el resumen de tu tarjeta o de tu banco (PDF o CSV) y te muestro en qué se va tu plata.</p>
+        <label className="boton boton-grande">Subir mi primer resumen<input type="file" accept=".csv,.pdf,.txt" hidden onChange={(e) => importar(e.target.files?.[0])} /></label>
       </main>
     );
 
@@ -374,6 +376,7 @@ function Login({ onOk }: { onOk: () => void }) {
   return (
     <main className="vacio">
       <form className="login" onSubmit={entrar}>
+        <Mascota animo="tranqui" tamano={110} />
         <h1 className="marca">Billetera</h1>
         <p className="sub">Tus datos están cifrados. Ingresá tu contraseña.</p>
         <input type="password" autoComplete="current-password" value={clave} onChange={(e) => setClave(e.target.value)} placeholder="Contraseña" autoFocus />

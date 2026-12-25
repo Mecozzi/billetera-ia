@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Mascota, type Animo } from './Mascota';
 import type { Anomalia, Cuotas, Movimiento, Proyeccion, ProximosMeses, Resumen } from './api';
 import { fechaCorta, mesLargo, pesos, usd } from './formato';
 
@@ -82,7 +83,7 @@ export function VistaSimple({ resumen: r, proyeccion: p, esMesEnCurso, cuotas, p
 
       {pantalla !== 'cuotas' && <section className="bloque">
         <div className="bloque-titulo">
-          <h2>¿En qué gastaste?</h2>
+          <h2>¿En qué se fue la plata?</h2>
           {enInicio && categorias.length > 4 && <button className="ver-todo" onClick={() => irA('gastos')}>Ver todo</button>}
         </div>
         <ul className="categorias">
@@ -199,38 +200,62 @@ const fechaLarga = (f: string) => {
   return `${DIAS[d.getDay()][0].toUpperCase()}${DIAS[d.getDay()].slice(1)} ${d.getDate()} de ${mesLargo(f)}`;
 };
 
-const LUZ = { rojo: '🔴', amarillo: '🟡', verde: '🟢', neutro: '📅' } as const;
-type Tono = keyof typeof LUZ;
+type Tono = 'rojo' | 'amarillo' | 'verde' | 'neutro';
 const tonoDe = (v: number | null): Tono => (v === null ? 'neutro' : v > 10 ? 'rojo' : v < -10 ? 'verde' : 'amarillo');
+const ANIMO: Record<Tono, Animo> = { rojo: 'preocupada', amarillo: 'tranqui', verde: 'contenta', neutro: 'curiosa' };
+
+/** El monto "sube" una vez al abrir, salvo que la persona haya pedido menos movimiento. */
+function useContador(valor: number) {
+  const [v, setV] = useState(valor);
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return setV(valor);
+    let raf = 0;
+    const t0 = performance.now();
+    const paso = (t: number) => {
+      const k = Math.min((t - t0) / 900, 1);
+      setV(Math.round(valor * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(paso);
+    };
+    raf = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(raf);
+  }, [valor]);
+  return v;
+}
 
 function Semaforo({ r, p, esMesEnCurso }: { r: Resumen; p: Proyeccion; esMesEnCurso: boolean }) {
+  const tono = esMesEnCurso ? tonoDe(p.vsPromedioPct) : tonoDe(r.vsMesAnteriorPct);
+  const monto = useContador(esMesEnCurso ? p.gastadoHastaHoy : r.gastosARS);
   if (!esMesEnCurso) {
-    const tono = tonoDe(r.vsMesAnteriorPct);
-    const estado = { rojo: 'Más que el mes anterior', amarillo: 'Parecido al mes anterior', verde: 'Menos que el mes anterior', neutro: 'Mes cerrado' }[tono];
+    const estado = { rojo: 'Gastaste más que el mes anterior', amarillo: 'Parecido al mes anterior', verde: '¡Gastaste menos que el mes anterior!', neutro: 'Mes cerrado' }[tono];
     return (
       <section className={`semaforo ${tono}`}>
-        <p className="saludo">Así terminó tu plata en {mesLargo(r.mes)}</p>
-        <div className="hero">
-          <small>Gastaste</small>
-          <strong>{pesos(r.gastosARS)}</strong>
-          {r.gastosUSD > 0 && <small>y {usd(r.gastosUSD)}</small>}
+        <div className="semaforo-arriba">
+          <div className="hero">
+            <p className="saludo">Así terminó {mesLargo(r.mes)}</p>
+            <small>Gastaste</small>
+            <strong>{pesos(monto)}</strong>
+            {r.gastosUSD > 0 && <small>y {usd(r.gastosUSD)}</small>}
+          </div>
+          <Mascota animo={ANIMO[tono]} />
         </div>
-        <span className="pastilla"><span aria-hidden>{LUZ[tono]}</span>{estado}</span>
+        <span className="pastilla">{estado}</span>
       </section>
     );
   }
-  const tono = tonoDe(p.vsPromedioPct);
-  const estado = { rojo: 'Gastando más que de costumbre', amarillo: 'Gastando lo normal', verde: 'Gastando menos que de costumbre', neutro: 'Todavía sin comparación' }[tono];
+  const estado = { rojo: 'Ojo: gastás más que de costumbre', amarillo: 'Vas bien: gastás lo normal', verde: '¡Bien! Gastás menos que de costumbre', neutro: 'Sin meses para comparar todavía' }[tono];
   const usado = p.promedioUltimos3Meses > 0 ? Math.round((p.gastadoHastaHoy / p.promedioUltimos3Meses) * 100) : null;
   const faltan = p.diasDelMes - p.diaDelMes;
   return (
     <section className={`semaforo ${tono}`}>
-      <p className="saludo">¡Hola! 👋 Así viene tu plata en {mesLargo(r.mes)}</p>
-      <div className="hero">
-        <small>Llevás gastado</small>
-        <strong>{pesos(p.gastadoHastaHoy)}</strong>
+      <div className="semaforo-arriba">
+        <div className="hero">
+          <p className="saludo">¡Hola! Así viene {mesLargo(r.mes)}</p>
+          <small>Llevás gastado</small>
+          <strong>{pesos(monto)}</strong>
+        </div>
+        <Mascota animo={ANIMO[tono]} />
       </div>
-      <span className="pastilla"><span aria-hidden>{LUZ[tono]}</span>{estado}</span>
+      <span className="pastilla">{estado}</span>
       <p className="explica">
         {p.proyeccionCierre > p.gastadoHastaHoy && <>Si seguís así, a fin de mes vas a llegar a unos <b>{pesos(redondo(p.proyeccionCierre))}</b>. </>}
         {p.promedioUltimos3Meses > 0 && <>Normalmente gastás unos <b>{pesos(redondo(p.promedioUltimos3Meses))}</b> por mes.</>}

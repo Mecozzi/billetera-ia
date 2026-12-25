@@ -14,7 +14,8 @@ El agente (Claude con *tool use*) decide qué herramientas usar, consulta tus da
 
 ### Pensada para cualquiera
 
-- **Se entiende sin gráficos.** El inicio responde con un semáforo y una frase: *"Este mes venís gastando más que de costumbre. Llevás $753.340; si seguís así llegás a unos $1.200.000 y normalmente gastás $940.000"*. Las categorías se explican como *"$33 de cada $100 que gastaste"*, no con porcentajes ni ejes.
+- **Bille, la billetera de la app, te cuenta cómo venís con la cara:** contenta si gastás menos de lo normal, tranqui si vas parejo, preocupada si te estás pasando. Se entiende sin leer un solo número.
+- **Se entiende sin gráficos.** El inicio responde con una frase: *"Este mes venís gastando más que de costumbre. Llevás $753.340; si seguís así llegás a unos $1.200.000 y normalmente gastás $940.000"*. Las categorías se explican como *"$33 de cada $100 que gastaste"*, no con porcentajes ni ejes.
 - **Funciona como una app.** Pestañas abajo en el celular (al costado en la compu), botón **Anotar** siempre a mano, y se puede instalar como app desde Chrome o Edge (manifest + ícono propio).
 - **Anotar un gasto lleva tres toques:** monto, categoría (con su ícono) y listo. La fecha queda en hoy.
 - **Corregir también:** tocás cualquier gasto para cambiarle la categoría, el monto o la fecha, o borrarlo. Al cambiar la categoría podés aplicarla a todo ese comercio, y lo que importes después ya entra bien.
